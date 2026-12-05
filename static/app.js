@@ -58,7 +58,7 @@ function showToast(message) {
   }, 3600);
 }
 
-function openUnlockModal(initialMessage = '') {
+function openUnlockModal(initialMessage = '', { reloadOnUnlock = true } = {}) {
   if (unlockModalOpen) return;
   unlockModalOpen = true;
 
@@ -95,8 +95,12 @@ function openUnlockModal(initialMessage = '') {
       try {
         await unlockDemo(codeVal.trim());
         close();
-        showToast('Demo unlocked. You can now continue.');
-        renderRoute();
+        if (reloadOnUnlock) {
+          showToast('Demo unlocked.');
+          renderRoute();
+        } else {
+          showToast('Demo unlocked — please click again to submit.');
+        }
       } catch (err) {
         errorBox.textContent = err.detail || 'That access code was not accepted. Please try again.';
         errorBox.hidden = false;
@@ -131,8 +135,11 @@ function openUnlockModal(initialMessage = '') {
   input.focus();
 }
 
-setUnauthorizedHandler((err) => {
-  openUnlockModal(err.detail || 'Session locked or expired. Please enter the demo access code.');
+setUnauthorizedHandler((err, meta) => {
+  const isSafeGet = !meta || meta.method === 'GET';
+  openUnlockModal(err.detail || 'Session locked or expired. Please enter the demo access code.', {
+    reloadOnUnlock: isSafeGet,
+  });
 });
 
 function buildModeBanner() {

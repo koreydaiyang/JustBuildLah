@@ -395,8 +395,13 @@ export async function mockApi(rawPath, options = {}) {
         });
       }
 
-      if (nextStatus === 'confirmed' && !cleaned.some((o) => o.confirmed)) {
-        throw new ApiError(422, 'Please confirm at least one visible object before continuing.');
+      if (nextStatus === 'confirmed') {
+        if (cleaned.length === 0) {
+          throw new ApiError(422, 'Please add at least one visible object before confirming.');
+        }
+        if (!cleaned.every((o) => o.confirmed)) {
+          throw new ApiError(422, 'Confirm or remove every object before confirming the scan.');
+        }
       }
 
       scan.objects = cleaned;
