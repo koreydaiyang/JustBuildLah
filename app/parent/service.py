@@ -56,7 +56,10 @@ def load_scan(scan_id: str) -> Scan:
 
 
 def load_lesson(lesson_id: str) -> Lesson:
-    return Lesson.model_validate(store.get_record("lessons", lesson_id))
+    # Only the published state is kept in memory (it is immutable); a draft is always re-read.
+    return Lesson.model_validate(
+        store.get_final_record("lessons", lesson_id, lambda record: record.get("status") == "published")
+    )
 
 
 # ---- scans -------------------------------------------------------------------------
@@ -112,21 +115,26 @@ def create_scan(zone: str, uploads: list[bytes]) -> tuple[Scan, str]:
     if sum(len(data) for data in uploads) > settings.max_total_upload_bytes:
         raise _unprocessable("The photos are too large together. Use fewer or smaller photos.")
 
-    blobs: list[tuple[bytes, str]] = []
-    for position, data in enumerate(uploads, start=1):
+    def sanitize(item: tuple[int, bytes]) -> tuple[bytes, str]:
+        position, data = item
         try:
             clean, _ext, mime = images.sanitize_photo(data)
         except images.ImageError as exc:
             raise _unprocessable(f"Photo {position}: {exc}") from None
-        blobs.append((clean, mime))
+        return clean, mime
+
+    # Decode and re-encode side by side, and only store anything once every photo is valid.
+    blobs = store.parallel(sanitize, list(enumerate(uploads, start=1)))
 
     scan_id = store.new_id("scan")
+    urls = store.parallel(
+        lambda item: store.save_media("scans", scan_id, f"p{item[0]}.jpg", item[1][0]),
+        list(enumerate(blobs, start=1)),
+    )
     photos: list[Photo] = []
-    for position, (clean, _mime) in enumerate(blobs, start=1):
-        photo_id = f"p{position}"
-        url = store.save_media("scans", scan_id, f"{photo_id}.jpg", clean)
+    for position, url in enumerate(urls, start=1):
         label = "Wide photo" if position == 1 and len(blobs) > 1 else f"Photo {position}"
-        photos.append(Photo(id=photo_id, url=url, label=label))
+        photos.append(Photo(id=f"p{position}", url=url, label=label))
 
     objects: list[HomeObject] = []
     if settings.demo_mode:
@@ -484,7 +492,9 @@ def publish_lesson(lesson_id: str) -> Lesson:
         lesson.status = "published"
         return lesson.model_dump()
 
-    return Lesson.model_validate(store.mutate_record("lessons", lesson_id, transform))
+    record = store.mutate_record("lessons", lesson_id, transform)
+    store.remember_final_record("lessons", lesson_id, record)  # immutable from here on
+    return Lesson.model_validate(record)
 
 
 def list_lessons(status: str | None) -> list[Lesson]:

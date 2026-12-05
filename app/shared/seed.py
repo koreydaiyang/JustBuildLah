@@ -30,14 +30,15 @@ def seed_fixture(path: Path | None = None) -> list[str]:
         log.warning("Sample fixture not found at %s; skipping seed.", path)
         return []
     data = json.loads(path.read_text(encoding="utf-8"))
-    created = []
-    for key, kind, model in _FIXTURE:
-        if key not in data:
-            continue
-        record = model.model_validate(data[key]).model_dump()
+    records = [(kind, model.model_validate(data[key]).model_dump()) for key, kind, model in _FIXTURE if key in data]
+
+    def create(item: tuple[str, dict]) -> str | None:
+        kind, record = item
         try:
             store.put_record(kind, record["id"], record)
-            created.append(record["id"])
+            return record["id"]
         except store.Conflict:
-            pass  # already seeded, or since edited: leave it alone
-    return created
+            return None  # already seeded, or since edited: leave it alone
+
+    # Side by side, so a cold start in sample mode waits for one round trip, not three.
+    return [record_id for record_id in store.parallel(create, records) if record_id]

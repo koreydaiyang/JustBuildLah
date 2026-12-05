@@ -55,16 +55,20 @@ class Settings:
     tts_voice: str
     ai_timeout_seconds: int
     max_paid_calls: int
+    text_thinking_budget: int | None
+    text_thinking_level: str
     # Storage
     storage_backend: str
     data_dir: Path
     gcs_bucket: str
     gcs_prefix: str
+    media_cache_bytes: int
     # Demo access gate
     demo_access_code: str
     demo_signing_secret: str
     demo_session_hours: int
     deployed: bool
+    warm_up: bool
     # Files
     static_dir: Path
     fixture_path: Path
@@ -112,14 +116,20 @@ def get_settings() -> Settings:
         tts_voice=_text("TTS_VOICE", "Kore") or "Kore",
         ai_timeout_seconds=max(5, _int("AI_TIMEOUT_SECONDS", 90)),
         max_paid_calls=max(0, _int("MAX_PAID_CALLS", 300)),
+        # Optional latency levers for the text model. Unset means "model default".
+        text_thinking_budget=_int("TEXT_THINKING_BUDGET", -1) if _text("TEXT_THINKING_BUDGET") else None,
+        text_thinking_level=_text("TEXT_THINKING_LEVEL"),
         storage_backend=storage_backend,
         data_dir=data_dir,
         gcs_bucket=_text("GCS_BUCKET"),
         gcs_prefix=_text("GCS_PREFIX", "homesteps-demo").strip("/"),
+        media_cache_bytes=max(0, _int("MEDIA_CACHE_MB", 48)) * MIB,
         demo_access_code=_text("DEMO_ACCESS_CODE"),
         demo_signing_secret=_text("DEMO_SIGNING_SECRET"),
         demo_session_hours=min(72, max(1, _int("DEMO_SESSION_HOURS", 12))),
         deployed=deployed,
+        # Only a real Cloud Run instance pre-loads its clients; local runs and tests do not.
+        warm_up=deployed and _flag("HOMESTEPS_WARMUP", True),
         static_dir=_path("STATIC_DIR", ROOT / "static"),
         fixture_path=_path("FIXTURE_PATH", ROOT / "static" / "fixtures" / "sample.json"),
         max_photos=5,

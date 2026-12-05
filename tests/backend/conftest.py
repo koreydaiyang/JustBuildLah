@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from google.api_core import exceptions as gexc
 from PIL import Image, ImageDraw
 
 os.environ["HOMESTEPS_SKIP_DOTENV"] = "1"
@@ -33,6 +34,10 @@ BASE_ENV = {
     "DEMO_SIGNING_SECRET": "",
     "DEMO_SESSION_HOURS": "12",
     "K_SERVICE": "",
+    "HOMESTEPS_WARMUP": "0",
+    "MEDIA_CACHE_MB": "48",
+    "TEXT_THINKING_BUDGET": "",
+    "TEXT_THINKING_LEVEL": "",
     "MAX_PAID_CALLS": "300",
     "AI_TIMEOUT_SECONDS": "5",
 }
@@ -131,6 +136,73 @@ def live(make_client, monkeypatch):
     monkeypatch.setattr(ai, "generate_image", fake.generate_image)
     monkeypatch.setattr(ai, "generate_speech", fake.generate_speech)
     return client, fake
+
+
+# ---- in-memory fake of the Cloud Storage SDK surface the app uses --------------------
+# Every method that would be a network round trip is recorded in bucket.trips.
+
+
+class FakeBlob:
+    def __init__(self, bucket, name):
+        self.bucket, self.name = bucket, name
+        self._generation = bucket.objects[name][1] if name in bucket.objects else None
+
+    @property
+    def generation(self):
+        # Like the real library: known from a listing, a download or an upload, never
+        # fetched implicitly.
+        return self._generation
+
+    def exists(self):
+        self.bucket.trips.append(("exists", self.name))
+        return self.name in self.bucket.objects
+
+    def download_as_bytes(self, if_generation_match=None):
+        self.bucket.trips.append(("download", self.name))
+        if self.name not in self.bucket.objects:
+            raise gexc.NotFound("no such object")
+        data, generation, _ = self.bucket.objects[self.name]
+        if if_generation_match is not None and if_generation_match != generation:
+            raise gexc.PreconditionFailed("generation mismatch")
+        self._generation = generation
+        return data
+
+    def upload_from_string(self, data, content_type=None, if_generation_match=None):
+        self.bucket.trips.append(("upload", self.name))
+        current = self.bucket.objects.get(self.name)
+        current_generation = current[1] if current else 0
+        if if_generation_match is not None and if_generation_match != current_generation:
+            raise gexc.PreconditionFailed("generation mismatch")
+        self.bucket.counter += 1
+        payload = data if isinstance(data, bytes) else data.encode()
+        self.bucket.objects[self.name] = (payload, self.bucket.counter, content_type)
+        self._generation = self.bucket.counter
+
+
+class FakeBucket:
+    def __init__(self):
+        self.objects, self.counter, self.trips = {}, 0, []
+
+    def blob(self, name):
+        blob = FakeBlob(self, name)
+        blob._generation = None  # a bare handle knows nothing until it talks to the server
+        return blob
+
+    def get_blob(self, name):
+        self.trips.append(("metadata", name))
+        return FakeBlob(self, name) if name in self.objects else None
+
+    def list_blobs(self, prefix="", max_results=None):
+        self.trips.append(("list", prefix))
+        return [FakeBlob(self, name) for name in sorted(self.objects) if name.startswith(prefix)][:max_results]
+
+
+class FakeClient:
+    def __init__(self):
+        self.buckets = {}
+
+    def bucket(self, name):
+        return self.buckets.setdefault(name, FakeBucket())
 
 
 # ---- image helpers -----------------------------------------------------------------

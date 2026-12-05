@@ -1,7 +1,6 @@
 FROM python:3.12-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
+ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
@@ -13,7 +12,15 @@ RUN pip install -r requirements.txt
 # .dockerignore is an allowlist: only app/, static/ and requirements.txt are in the context.
 COPY . .
 
-RUN useradd --system --no-create-home homesteps
+# Compile the app at build time. The service runs as a user that cannot write bytecode
+# next to the sources, so without this every cold start would recompile every module.
+RUN python -m compileall -q app
+
+# Non-root. /app stays read-only to the service; only the local-storage folder is
+# writable, for `docker run` on a laptop. Cloud Run keeps its data in the bucket.
+RUN useradd --system --no-create-home homesteps \
+    && mkdir /app/data \
+    && chown homesteps /app/data
 USER homesteps
 
 EXPOSE 8080

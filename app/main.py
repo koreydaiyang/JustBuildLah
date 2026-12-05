@@ -10,17 +10,21 @@ from __future__ import annotations
 import hashlib
 import hmac
 import logging
+import os
+import re
 import secrets
 import threading
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.child.routes import router as child_router
@@ -50,13 +54,18 @@ def _json(status: int, detail: str) -> JSONResponse:
 # ---- demo access gate --------------------------------------------------------------
 
 
+@lru_cache(maxsize=4)
+def _derive_key(code: str, secret: str) -> bytes:
+    if secret:
+        return hashlib.sha256(b"homesteps-cookie-v2|" + secret.encode()).digest()
+    return hmac.new(code.encode(), b"homesteps-cookie-v2", hashlib.sha256).digest()
+
+
 def _signing_key() -> bytes:
     """A key distinct from the access code itself, so the cookie never contains or
     directly depends on the raw code. Changing the code invalidates old cookies."""
     settings = get_settings()
-    if settings.demo_signing_secret:
-        return hashlib.sha256(b"homesteps-cookie-v2|" + settings.demo_signing_secret.encode()).digest()
-    return hmac.new(settings.demo_access_code.encode(), b"homesteps-cookie-v2", hashlib.sha256).digest()
+    return _derive_key(settings.demo_access_code, settings.demo_signing_secret)
 
 
 def _issue_token() -> str:
@@ -116,7 +125,59 @@ class _RateLimiter:
             return True
 
 
+# ---- media delivery ----------------------------------------------------------------
+
+_RANGE = re.compile(r"bytes=(\d*)-(\d*)")
+# Stored media never changes under the same URL, so a browser may keep it without asking again.
+MEDIA_CACHE = "private, max-age=86400, immutable"
+
+
+def _media_response(data: bytes, content_type: str, range_header: str | None) -> Response:
+    """Whole file, or one byte range. Safari asks for ranges before it will play audio,
+    and ranges let any browser seek without downloading the file again."""
+    headers = {"Accept-Ranges": "bytes", "Cache-Control": MEDIA_CACHE}
+    size = len(data)
+    match = _RANGE.fullmatch(range_header.strip()) if range_header else None
+    if match is None or match.group(1) == match.group(2) == "":
+        return Response(content=data, media_type=content_type, headers=headers)
+    first, last = match.groups()
+    if first == "":  # "bytes=-N": the final N bytes
+        start, end = max(0, size - int(last)), size - 1
+        valid = int(last) > 0 and size > 0
+    else:
+        start = int(first)
+        end = min(int(last), size - 1) if last else size - 1
+        valid = start <= end and start < size
+    if not valid:
+        return Response(status_code=416, headers={**headers, "Content-Range": f"bytes */{size}"})
+    headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+    return Response(content=data[start : end + 1], status_code=206, media_type=content_type, headers=headers)
+
+
 # ---- application -------------------------------------------------------------------
+
+
+class _Static(StaticFiles):
+    """Until the frontend folder is in the build, answer 404 rather than fail with 500."""
+
+    async def check_config(self) -> None:
+        if os.path.isdir(self.directory):
+            await super().check_config()
+
+
+def warm_up() -> None:
+    """Best effort, off the request path. The Google SDKs are imported lazily so that
+    startup and /healthz never depend on them; this pays that one-time cost (imports,
+    credentials, first connection) before the first visitor does. Nothing relies on it
+    finishing, and any failure is left for the real request to report."""
+    settings = get_settings()
+    try:
+        if settings.storage_backend == "gcs":
+            store.warm_up()
+        if not settings.demo_mode and settings.gemini_api_key:
+            ai.get_client()  # builds the client; sends nothing
+    except Exception as exc:
+        log.warning("Warm-up skipped (%s).", type(exc).__name__)
 
 
 @asynccontextmanager
@@ -141,6 +202,8 @@ async def _lifespan(_app: FastAPI):
                 log.info("Seeded sample records: %s", ", ".join(created))
         except Exception:  # keep /healthz and the landing page up; API calls will report it
             log.exception("Could not seed the sample fixture")
+    if settings.warm_up:
+        threading.Thread(target=warm_up, name="hs-warm-up", daemon=True).start()
     yield
 
 
@@ -178,6 +241,10 @@ def create_app() -> FastAPI:
         if is_api or is_media:
             response.headers.setdefault("Cache-Control", "no-store" if is_api else "private, max-age=3600")
             response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        elif path.startswith("/static/"):
+            # Reuse the browser's copy only after a quick check (304), so a redeploy of the
+            # frontend is seen at once instead of whenever the browser decides to look.
+            response.headers.setdefault("Cache-Control", "no-cache")
         return response
 
     # -- errors: always {"detail": "<human-readable message>"} --
@@ -259,10 +326,10 @@ def create_app() -> FastAPI:
     app.include_router(child_router)
 
     @app.get("/media/{kind}/{record_id}/{filename}")
-    def media(kind: str, record_id: str, filename: str) -> Response:
+    def media(kind: str, record_id: str, filename: str, request: Request) -> Response:
         # Only validated <kind>/<id>/<file> names reach storage; records are never served here.
         data, content_type = store.read_media(f"/media/{kind}/{record_id}/{filename}")
-        return Response(content=data, media_type=content_type)
+        return _media_response(data, content_type, request.headers.get("range"))
 
     @app.get("/", include_in_schema=False)
     def index() -> Response:
@@ -271,7 +338,10 @@ def create_app() -> FastAPI:
             return FileResponse(page, headers={"Cache-Control": "no-cache"})
         return PlainTextResponse("HomeSteps backend is running. The frontend (static/index.html) is not in this build yet.")
 
-    app.mount("/static", StaticFiles(directory=get_settings().static_dir, html=True, check_dir=False), name="static")
+    # The frontend's JS, CSS and SVG compress several-fold. Only this mount is wrapped:
+    # API bodies are small and stored media is already compressed.
+    static = _Static(directory=get_settings().static_dir, html=True, check_dir=False)
+    app.mount("/static", GZipMiddleware(static, minimum_size=1024, compresslevel=5), name="static")
     return app
 
 
