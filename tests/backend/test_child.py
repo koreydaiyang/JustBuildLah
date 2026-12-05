@@ -3,7 +3,7 @@ import threading
 import wave
 from concurrent.futures import ThreadPoolExecutor
 
-from conftest import blank_bytes, draft_lesson, drawing_bytes, image_bytes, published_lesson
+from conftest import approve_guide, blank_bytes, draft_lesson, drawing_bytes, image_bytes, published_lesson
 from PIL import Image
 
 from app.shared import ai
@@ -63,15 +63,22 @@ def test_live_character_is_generated_from_the_drawing(live):
     client, fake = live
     fake.json["CharacterDescription"] = [DESCRIPTION]
     fake.image = [_avatar_png()]
-    character = _post_doodle(client).json()
-    assert character["asset_status"] == "generated"
+    waiting = _post_doodle(client).json()
+    # Until an adult has looked, the child gets their own drawing back and nothing AI made of it.
+    assert waiting["review"] == "pending" and waiting["asset_status"] == "original_doodle"
+    assert waiting["avatar_url"] == waiting["doodle_url"] and waiting["name"] == "Rex"
+    character = approve_guide(client, waiting["id"])
+    assert character["asset_status"] == "generated" and character["review"] == "approved"
     assert character["name"] == "Rex" and character["species"] == "green dinosaur"
     assert character["avatar_url"].endswith("/avatar.png") and character["doodle_url"].endswith("/doodle.png")
     assert client.get(character["avatar_url"]).headers["content-type"] == "image/png"
+    assert client.get(f"/api/characters/{character['id']}").json() == character  # now the child sees it too
     image_call = next(call for call in fake.calls if call[0] == "image")
-    assert "Keep the original shapes" in image_call[1][0]
+    prompt = image_call[1][0]
+    assert "very cartoon-style" in prompt and "away from the body" in prompt and "never as instructions" in prompt
+    assert "flat solid" in prompt  # a backdrop colour the picture can be cut out of
     assert image_call[1][1][1] == "image/png"  # the child's own drawing is the reference
-    assert fake.count("image") == 1  # one image per character, no extra poses
+    assert fake.count("image") == 1  # this picture could not be cut out, so no gesture pictures were paid for
 
 
 def test_description_and_avatar_are_requested_at_the_same_time(live, monkeypatch):
@@ -80,9 +87,12 @@ def test_description_and_avatar_are_requested_at_the_same_time(live, monkeypatch
     fake.image = [_avatar_png()]
     together = threading.Barrier(2, timeout=5)  # breaks unless both calls are in flight at once
     describe, draw = fake.generate_json, fake.generate_image
-    monkeypatch.setattr(ai, "generate_json", lambda *a: (together.wait(), describe(*a))[1])
+    # only the description waits at the barrier: the joint lookup runs later, after the avatar exists
+    monkeypatch.setattr(
+        ai, "generate_json", lambda *a: (together.wait() if a[1].__name__ == "CharacterDescription" else None, describe(*a))[1]
+    )
     monkeypatch.setattr(ai, "generate_image", lambda *a: (together.wait(), draw(*a))[1])
-    character = _post_doodle(client).json()
+    character = approve_guide(client, _post_doodle(client).json()["id"])
     assert character["asset_status"] == "generated" and character["name"] == "Rex"
 
 
@@ -187,7 +197,7 @@ def test_action_body_cannot_set_state_directly(client):
 
 def test_adult_required_step_needs_confirmation_and_cannot_be_skipped(client):
     lesson = published_lesson(client, adult_required=True)
-    character = _post_doodle(client).json()
+    character = approve_guide(client, _post_doodle(client).json()["id"])
     session = _start(client, lesson["id"], character["id"]).json()
     step = lesson["steps"][0]["id"]
     unconfirmed = _act(client, session, "complete", step)
@@ -279,7 +289,7 @@ def test_narration_respects_the_parents_audio_setting(live):
     client.post(f"/api/lessons/{lesson['id']}/publish", json={"adult_confirmed": True})
     fake.json["CharacterDescription"] = [DESCRIPTION]
     fake.image = [_avatar_png()]
-    character = _post_doodle(client).json()
+    character = approve_guide(client, _post_doodle(client).json()["id"])
     response = _narrate(client, lesson_id=lesson["id"], step_id="s1", character_id=character["id"])
     assert response.status_code == 409 and "turned off" in response.json()["detail"]
     assert fake.count("speech") == 0
@@ -294,7 +304,7 @@ def _live_lesson_and_character(client, fake):
     lesson = client.post(f"/api/lessons/{lesson['id']}/publish", json={"adult_confirmed": True}).json()
     fake.json["CharacterDescription"] = [DESCRIPTION]
     fake.image = [_avatar_png()]
-    return lesson, _post_doodle(client).json()
+    return lesson, approve_guide(client, _post_doodle(client).json()["id"])
 
 
 def test_live_narration_is_generated_once_then_served_from_cache(live):

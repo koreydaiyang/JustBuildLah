@@ -15,6 +15,9 @@ import {
   loadingState,
   photoWithBoxes,
 } from '../components.js';
+import { openFilm } from '../film.js';
+import { locateAdded } from '../locate.js';
+import { TOUR_GOAL, lessonKindFor, tourNotice } from '../adult.js';
 
 const GOAL_PRESETS = [
   'Pack my school bag',
@@ -444,6 +447,9 @@ function mountScanConfirm(root, ctx, scanId) {
     newLabel = '';
     actionErr = '';
     render();
+    // Ask Google AI where the hand-added object is, so it gets a box to review too.
+    const added = objects[objects.length - 1];
+    locateAdded(ctx, root, { scanId: scan.id, object: added, isListed: () => !disposed && objects.includes(added), render });
   };
 
   const confirmObjects = async () => {
@@ -647,6 +653,7 @@ export function mountParentSkill(root, ctx) {
   let disposed = false;
   const scanId = ctx.params.get('scan_id');
   let scan = null;
+  let kind = 'skill'; // "tour" when the photo came from the child: the draft introduces what is in it
   let goal = 'Pack my school bag';
   let settings = {
     reading_level: 'pre_reader',
@@ -686,6 +693,9 @@ export function mountParentSkill(root, ctx) {
         }));
         return;
       }
+      kind = await lessonKindFor(ctx, scan.id);
+      if (disposed) return;
+      if (kind === 'tour') goal = TOUR_GOAL;
       render();
     } catch (err) {
       if (disposed) return;
@@ -710,6 +720,7 @@ export function mountParentSkill(root, ctx) {
         body: {
           scan_id: scan.id,
           goal: goal.trim(),
+          ...(kind === 'tour' ? { kind } : {}),
           settings: {
             ...settings,
             interest: (settings.interest || '').trim(),
@@ -737,6 +748,7 @@ export function mountParentSkill(root, ctx) {
         el('div', { className: 'card-kicker' }, 'Step 3 · Plan'),
         el('h1', { style: { marginTop: 'var(--space-2)' } }, 'What will you practise?'),
       ),
+      kind === 'tour' ? tourNotice() : null,
       el('div', { className: 'field' },
         el('label', { for: 'hs-goal-input' }, 'Daily-living goal'),
         el('input', {
@@ -912,6 +924,18 @@ export function mountParentReview(root, ctx) {
       busy = false;
       if (!disposed) render();
     }
+  };
+
+  const previewFilm = async () => {
+    if (busy) return;
+    try {
+      if (dirty) await saveDraft(true); // the film shows the lesson as saved
+    } catch (err) {
+      errMsg = err.detail || 'Could not save the draft, so the film was not opened.';
+      render();
+      return;
+    }
+    openFilm(ctx, { lessonId: lesson.id, pickGuide: true, sensoryMode: lesson.settings?.sensory_mode });
   };
 
   const handlePublish = async () => {
@@ -1104,6 +1128,12 @@ export function mountParentReview(root, ctx) {
               className: 'btn btn-secondary btn-body',
               type: 'button',
               disabled: busy,
+              onClick: previewFilm,
+            }, icon('play', 16), 'Preview film'),
+            el('button', {
+              className: 'btn btn-secondary btn-body',
+              type: 'button',
+              disabled: busy,
               onClick: () => ctx.go(`/parent/skill?scan_id=${encodeURIComponent(lesson.scan_id)}`),
             }, 'Back to plan'),
             el('button', {
@@ -1124,6 +1154,11 @@ export function mountParentReview(root, ctx) {
               type: 'button',
               onClick: () => ctx.go(`/parent/history?lesson_id=${encodeURIComponent(lesson.id)}`),
             }, icon('clock', 16), 'See practice history'),
+            el('button', {
+              className: 'btn btn-secondary btn-body',
+              type: 'button',
+              onClick: previewFilm,
+            }, icon('play', 16), 'Preview film'),
             el('button', {
               className: 'btn btn-ghost btn-body',
               type: 'button',

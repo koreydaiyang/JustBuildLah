@@ -13,6 +13,17 @@ import {
 } from './pages/parent.js';
 import { mountChildCharacter, mountChildLanding } from './pages/child.js';
 import { mountTrain } from './pages/train.js';
+import {
+  accountMenu,
+  adultNavItems,
+  adultUnlocked,
+  guardRoute,
+  leaveAdult,
+  mountAdultInbox,
+  mountAdultSettings,
+  mountChildSettings,
+} from './adult.js';
+import { mountChildAsk } from './ask.js';
 
 const appRoot = document.getElementById('app');
 
@@ -162,6 +173,7 @@ function buildStepNav(route, params) {
   const isParent = route.startsWith('/parent');
   const isChild = route.startsWith('/child') || route.startsWith('/train');
   if (!isParent && !isChild) return null;
+  if (isParent && !adultUnlocked()) return null; // no grown-up steps until the passcode is in
 
   const lessonId = params.get('lesson_id') || sharedState.lastLessonId;
   const scanId = params.get('scan_id') || sharedState.lastScanId;
@@ -174,11 +186,13 @@ function buildStepNav(route, params) {
         { n: 3, label: 'Plan', active: route === '/parent/skill', disabled: !scanId, to: scanId ? `/parent/skill?scan_id=${encodeURIComponent(scanId)}` : '/parent/scan' },
         { n: 4, label: 'Review', active: route === '/parent/review', disabled: !lessonId, to: lessonId ? `/parent/review?lesson_id=${encodeURIComponent(lessonId)}` : '/parent' },
         { n: 5, label: 'History', active: route === '/parent/history', disabled: false, to: lessonId ? `/parent/history?lesson_id=${encodeURIComponent(lessonId)}` : '/parent/history' },
+        ...adultNavItems(route),
       ]
     : [
         { n: 1, label: 'Lessons & Guide', active: route === '/child', disabled: false, to: lessonId ? `/child?lesson_id=${encodeURIComponent(lessonId)}` : '/child' },
         { n: 2, label: 'Make guide', active: route === '/child/character', disabled: false, to: lessonId ? `/child/character?lesson_id=${encodeURIComponent(lessonId)}` : '/child/character' },
         { n: 3, label: 'Practice', active: route === '/train', disabled: !(lessonId && charId), to: (lessonId && charId) ? `/train?lesson_id=${encodeURIComponent(lessonId)}&character_id=${encodeURIComponent(charId)}` : '/child' },
+        { n: 4, label: 'My photos', active: route === '/child/ask', disabled: false, to: '/child/ask' },
       ];
 
   return el('nav', { className: 'hs-step-nav', 'aria-label': isParent ? 'Parent steps' : 'Child steps' },
@@ -198,13 +212,6 @@ function buildStepNav(route, params) {
 }
 
 function buildHeader(route, params) {
-  const isParent = route.startsWith('/parent');
-  const isChild = route.startsWith('/child') || route.startsWith('/train');
-  const lessonId = params.get('lesson_id') || sharedState.lastLessonId;
-
-  const toParent = () => go('/parent');
-  const toChild = () => go(lessonId ? `/child?lesson_id=${encodeURIComponent(lessonId)}` : '/child');
-
   return el('header', { className: 'hs-header' },
     el('button', {
       className: 'hs-brand',
@@ -216,21 +223,17 @@ function buildHeader(route, params) {
       el('span', { className: 'hs-brand-name' }, 'HomeSteps'),
     ),
     buildStepNav(route, params),
-    el('div', { className: 'seg hs-mode-seg', role: 'radiogroup', 'aria-label': 'Mode' },
-      el('label', { className: 'seg-opt' },
-        el('input', { type: 'radio', name: 'hs-mode', checked: isParent, onChange: toParent }),
-        'Grown-up',
-      ),
-      el('label', { className: 'seg-opt' },
-        el('input', { type: 'radio', name: 'hs-mode', checked: isChild, onChange: toChild }),
-        'Child',
-      ),
-    ),
+    accountMenu({ route, go, api, isMock: isMockMode(), showToast }),
   );
 }
 
 const ROUTES = {
   '/': mountHome,
+  '/home': mountHome,
+  '/parent/inbox': mountAdultInbox,
+  '/parent/settings': mountAdultSettings,
+  '/child/settings': mountChildSettings,
+  '/child/ask': mountChildAsk,
   '/parent': mountParentLibrary,
   '/parent/scan': mountParentScan,
   '/parent/skill': mountParentSkill,
@@ -250,7 +253,10 @@ function renderRoute() {
     if (window.speechSynthesis) window.speechSynthesis.cancel();
   } catch {}
 
-  const { route, params } = parseHash();
+  const parsed = parseHash();
+  const params = parsed.params;
+  const route = parsed.route === '/' ? '/child' : parsed.route; // the app opens in child space
+  leaveAdult({ route, go, api, isMock: isMockMode(), showToast });
   if (params.get('lesson_id')) sharedState.lastLessonId = params.get('lesson_id');
   if (params.get('scan_id')) sharedState.lastScanId = params.get('scan_id');
   if (params.get('character_id')) sharedState.lastCharacterId = params.get('character_id');
@@ -264,7 +270,7 @@ function renderRoute() {
   const main = el('main', { className: 'hs-main', id: 'hs-main-content' });
   appRoot.appendChild(main);
 
-  const handler = ROUTES[route] || mountHome;
+  const handler = guardRoute(route, ROUTES[route] || mountChildLanding); // grown-up pages sit behind the passcode
   const ctx = {
     route,
     params,

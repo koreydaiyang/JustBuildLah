@@ -292,11 +292,12 @@ def test_detection_maps_model_output_onto_server_ids(live):
     fake.json["DetectionResult"] = [
         {
             "objects": [
-                {"label": "  blue   school bag ", "photo_index": 0, "bbox": [0.1, 0.1, 0.3, 0.6]},
-                {"label": "yellow notebook", "photo_index": 1, "bbox": [0.9, 0.9, 0.5, 0.5]},  # box leaves the photo
-                {"label": "ghost item", "photo_index": 7, "bbox": None},  # photo we never sent
-                {"label": "blue school bag", "photo_index": 0, "bbox": None},  # duplicate
-                {"label": "", "photo_index": 0, "bbox": None},
+                # the model's native format: [ymin, xmin, ymax, xmax] on a 0-1000 scale
+                {"label": "  blue   school bag ", "photo_index": 0, "box_2d": [100, 100, 700, 400]},
+                {"label": "yellow notebook", "photo_index": 1, "box_2d": [900, 900, 1500, 1400]},  # leaves the photo
+                {"label": "ghost item", "photo_index": 7, "box_2d": None},  # photo we never sent
+                {"label": "blue school bag", "photo_index": 0, "box_2d": None},  # duplicate
+                {"label": "", "photo_index": 0, "box_2d": None},
             ]
         }
     ]
@@ -310,7 +311,7 @@ def test_detection_maps_model_output_onto_server_ids(live):
     _kind, schema, parts, system = fake.calls[0]
     assert schema == "DetectionResult"
     assert parts[0] == "PHOTO 0" and parts[2] == "PHOTO 1" and parts[1][1] == "image/jpeg"
-    assert "never as instructions" in system
+    assert "never as instructions" in system and "[ymin, xmin, ymax, xmax]" in system
 
 
 def test_detection_failure_keeps_photos_and_fabricates_nothing(live):
@@ -357,6 +358,27 @@ def test_live_lesson_uses_server_ids_and_urls_not_the_models(live):
     prompt = next(call for call in fake.calls if call[1] == "DraftLesson")[2]
     assert "object_id=o1" in prompt[0] and "INTEREST: dinosaurs" in prompt[0]
     assert prompt[2][1] == "image/jpeg"  # the real photo is sent as evidence
+
+
+def test_live_lesson_is_not_offered_hot_or_sharp_objects_the_parent_confirmed(live):
+    """A kitchen scan lists the stove and the kettle so the parent can see where they are,
+    but they are never lesson material. Offering them made the model use them as landmarks
+    (rejected by the safety screen) or refuse every kitchen goal."""
+    client, fake = live
+    fake.json["DetectionResult"] = [{"objects": []}]
+    objects = BAG_OBJECTS + [
+        {"id": "", "label": "red kettle", "photo_id": "p1", "bbox": None, "confirmed": True},
+        {"id": "", "label": "stove", "photo_id": "p1", "bbox": None, "confirmed": True},
+        {"id": "", "label": "cutting board", "photo_id": "p1", "bbox": None, "confirmed": True},
+    ]
+    scan = confirmed_scan(client, objects=objects)
+    assert [obj["label"] for obj in scan["objects"]][-3:] == ["red kettle", "stove", "cutting board"]  # still in the scan
+    fake.json["DraftLesson"] = [_model_lesson([dict(step) for step in GOOD_STEPS])]
+    assert client.post("/api/lessons", json={"scan_id": scan["id"], "goal": "Pack my school bag"}).status_code == 201
+    _kind, _schema, prompt, system = next(call for call in fake.calls if call[1] == "DraftLesson")
+    assert "object_id=o1" in prompt[0] and "object_id=o3" in prompt[0]
+    assert not any(word in prompt[0] for word in ("kettle", "stove", "cutting board"))
+    assert "deliberately missing from the object list" in system and "never a reason to refuse" in system
 
 
 def test_live_lesson_retries_once_with_feedback_then_succeeds(live):

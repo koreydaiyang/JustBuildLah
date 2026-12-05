@@ -13,6 +13,9 @@ import {
   loadingState,
   photoWithBoxes,
 } from '../components.js';
+import { openFilm } from '../film.js';
+import { motionFor, sceneTargets, syncGuide } from '../guide.js';
+import { talkPanel } from '../talk.js';
 
 const LAST_SESSION_KEY = 'homesteps-last-session-v2';
 
@@ -66,6 +69,8 @@ export function mountTrain(root, ctx) {
   let activeAudioEl = null;
   const narrationCache = new Map(); // key -> { audio_url, text, source }
   let cleanups = [];
+  const guideMemory = {}; // scene guide (static/guide.js): kept across re-renders
+  const talkMemory = {}; // talk panel (static/talk.js): kept across re-renders
 
   const runCleanups = () => {
     cleanups.forEach((fn) => { try { fn(); } catch {} });
@@ -83,10 +88,12 @@ export function mountTrain(root, ctx) {
     try {
       if (window.speechSynthesis) window.speechSynthesis.cancel();
     } catch {}
+    if (talkMemory.hush) talkMemory.hush();
     if (isSpeaking) {
       isSpeaking = false;
       const av = root.querySelector('.hs-avatar-circle');
       if (av) av.classList.remove('is-speaking');
+      if (guideMemory.puppet) guideMemory.puppet.setTalking(false);
     }
   };
 
@@ -95,6 +102,7 @@ export function mountTrain(root, ctx) {
     const allowMotion = lesson?.settings?.sensory_mode === 'standard';
     const av = root.querySelector('.hs-avatar-circle');
     if (av) av.classList.toggle('is-speaking', speaking && allowMotion);
+    if (guideMemory.puppet) guideMemory.puppet.setTalking(speaking && allowMotion);
   };
 
   const speakBrowser = (text) => {
@@ -470,6 +478,16 @@ export function mountTrain(root, ctx) {
         : null,
     );
 
+    // Scene guide: the child's guide stands inside the photo, names the lesson's objects
+    // before practice starts, then points at each step's object.
+    syncGuide(guideMemory, photoColumn.querySelector('.hs-photo-stage'), {
+      character,
+      key: `${phase}:${step ? step.id : ''}:${displayStep ? displayStep.photo_id : ''}`,
+      mode: phase === 'ready' ? 'tour' : (phase === 'finished' ? 'cheer' : 'point'),
+      targets: sceneTargets(phase === 'ready' ? steps : [step], scan, displayStep ? displayStep.photo_id : ''),
+      motion: motionFor(lesson.settings?.sensory_mode),
+    });
+
     const guideColumn = el('div', { className: 'hs-player-guide-col' },
       el('div', { style: { display: 'flex', alignItems: 'center', gap: 'var(--space-3)' } },
         el('div', { className: `hs-avatar-circle hs-avatar-circle--lg${isSpeaking && lesson.settings?.sensory_mode === 'standard' ? ' is-speaking' : ''}` },
@@ -503,6 +521,12 @@ export function mountTrain(root, ctx) {
               : null,
           )
         : null,
+      phase !== 'finished'
+        ? talkPanel(talkMemory, ctx, {
+            character, lesson, step: phase === 'step' ? step : null, photoId: displayStep ? displayStep.photo_id : '',
+            guide: guideMemory, motion: motionFor(lesson.settings?.sensory_mode), hushPage: stopAudio,
+          })
+        : null,
       voiceNote
         ? el('span', { style: { fontSize: '12px', color: 'var(--color-accent-2-800)', marginTop: 'auto' } }, voiceNote)
         : null,
@@ -521,6 +545,15 @@ export function mountTrain(root, ctx) {
               onClick: () => playNarration(null, 'instruction'),
             }, icon('volume', 22), 'Listen')
           : null,
+        el('button', {
+          className: 'btn btn-secondary btn-child btn-body',
+          type: 'button',
+          disabled: busy,
+          onClick: () => {
+            stopAudio();
+            openFilm(ctx, { lessonId: lesson.id, character, sensoryMode: lesson.settings?.sensory_mode, onPractise: startSession });
+          },
+        }, icon('play', 22), 'Watch the film'),
         el('button', {
           className: 'btn btn-primary btn-child-xl',
           type: 'button',
@@ -691,5 +724,7 @@ export function mountTrain(root, ctx) {
     disposed = true;
     stopAudio();
     runCleanups();
+    if (guideMemory.destroy) guideMemory.destroy();
+    if (talkMemory.destroy) talkMemory.destroy();
   };
 }

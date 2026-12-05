@@ -27,6 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.admin.routes import router as admin_router
 from app.child.routes import router as child_router
 from app.config import get_settings
 from app.parent.routes import router as parent_router
@@ -324,6 +325,7 @@ def create_app() -> FastAPI:
 
     app.include_router(parent_router)
     app.include_router(child_router)
+    app.include_router(admin_router)
 
     @app.get("/media/{kind}/{record_id}/{filename}")
     def media(kind: str, record_id: str, filename: str, request: Request) -> Response:
