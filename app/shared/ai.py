@@ -257,15 +257,22 @@ def generate_speech(text: str, voice_name: str) -> bytes:
     """Speak exactly `text` with a prebuilt Gemini voice. Returns WAV bytes."""
     from google.genai import types
 
-    model = get_settings().tts_model
-    if not get_settings().demo_mode and not model:
+    settings = get_settings()
+    model = settings.tts_model
+    if not settings.demo_mode and not model:
         raise AIUnavailable("TTS_MODEL is not configured on the server.")
+    # This one call names its API version: speech is not offered on the SDK's default.
+    version = types.HttpOptions(api_version=settings.tts_api_version) if settings.tts_api_version else None
 
     def attempt() -> bytes:
         response = get_client().models.generate_content(
             model=model,
-            contents=f"Say slowly, in a calm and gentle voice: {text}",
+            # Only the words to be spoken. Current speech models read everything they are
+            # given aloud, including a style request, and do not accept a system instruction
+            # (both checked live), so nothing but the approved text may be sent.
+            contents=text,
             config=types.GenerateContentConfig(
+                http_options=version,
                 response_modalities=["AUDIO"],
                 speech_config=types.SpeechConfig(
                     voice_config=types.VoiceConfig(

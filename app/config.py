@@ -53,6 +53,7 @@ class Settings:
     tts_model: str
     video_model: str
     tts_voice: str
+    tts_api_version: str
     ai_timeout_seconds: int
     max_paid_calls: int
     text_thinking_budget: int | None
@@ -114,6 +115,9 @@ def get_settings() -> Settings:
         tts_model=_text("TTS_MODEL"),
         video_model=_text("VIDEO_MODEL"),
         tts_voice=_text("TTS_VOICE", "Kore") or "Kore",
+        # Speech models and the speech settings are served on the v1beta API only; the
+        # SDK's default version rejects them. Checked live against the Gemini API.
+        tts_api_version=_text("TTS_API_VERSION", "v1beta"),
         ai_timeout_seconds=max(5, _int("AI_TIMEOUT_SECONDS", 90)),
         max_paid_calls=max(0, _int("MAX_PAID_CALLS", 300)),
         # Optional latency levers for the text model. Unset means "model default".

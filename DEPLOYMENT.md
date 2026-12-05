@@ -9,8 +9,11 @@ This guide takes you from a fresh clone to a verified HTTPS URL.
 
 > **What has been tested.** Parts 1, 2 and 4 (local run, tests, container) were run on
 > the development machine. The `gcloud` commands in Parts 5 to 9 are written for this
-> app's actual configuration but have not been executed yet, and no live Google AI call
-> has been made. Treat the first run of each as a test and read the output.
+> app's actual configuration but have not been executed yet. Treat the first run of each
+> as a test and read the output. One small live call per model passed on 5 Dec 2026
+> (Part 3) with `gemini-3.5-flash-lite` (text and vision), `gemini-3.1-flash-lite-image`
+> (image) and `gemini-3.8-flash-lite-tts` with the `Kore` voice (speech). Model line-ups
+> change, so run Part 3 again with your own key before the live deploy.
 
 ## Contents
 
@@ -485,7 +488,7 @@ delete objects in the bucket by hand.
 | Images break after a while | Unlock cookie expired (12 hours by default) | Unlock again, or raise `DEMO_SESSION_HOURS` |
 | Uploads return `X-HomeSteps-Detection: unavailable` | Key, entitlement or `TEXT_MODEL` problem | Re-run the check in Part 3 with the same values |
 | 503 "quota or rate limit" | Key's project is out of quota or on the free tier | Check AI Studio billing for the project that issued the key |
-| 503 "model was not found" | A model ID is misspelled or retired | Copy it again from AI Studio's code sample |
+| 503 "model was not found" | A model ID is misspelled or retired. A retired model can still appear in the model list | Copy it again from AI Studio's code sample; the service log line shows `code=404` |
 | 503 "reached its Google AI call limit" | `MAX_PAID_CALLS` hit on this instance (default 300) | Raise it, or redeploy to reset the counter |
 | Sample lesson missing in sample mode | `static/fixtures/sample.json` is not in the build | Deploy the merged branch that contains `static/` |
 | Old sample records appear in the live app | Live and smoke deploys shared one `GCS_PREFIX` | Use separate prefixes, or remove the sample objects |
@@ -521,6 +524,7 @@ repository that the source deploy created if you no longer need it.
 | `TTS_MODEL` | blank | env | Speech model ID |
 | `VIDEO_MODEL` | blank | env | Reserved; no route uses it yet |
 | `TTS_VOICE` | `Kore` | env | Prebuilt voice name |
+| `TTS_API_VERSION` | `v1beta` | leave unset | API version for speech calls only; speech models are not served on the SDK default |
 | `AI_TIMEOUT_SECONDS` | `90` | env | Timeout for one AI request |
 | `MAX_PAID_CALLS` | `300` | env | Ceiling on AI calls per running instance |
 | `TEXT_THINKING_BUDGET` | blank | optional env | Reasoning token budget for text calls. Blank sends nothing |

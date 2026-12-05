@@ -146,9 +146,16 @@ def test_speech_pcm_is_wrapped_as_a_real_wav(google):
         assert wav.readframes(wav.getnframes()) == pcm
     body = _body(requests[0])
     assert "tts-model-under-test" in requests[0].url.path
+    # Speech is only served on v1beta; the same client still carries the key in a header.
+    assert requests[0].url.path.startswith("/v1beta/models/")
+    assert requests[0].headers["x-goog-api-key"] == "unit-test-key" and "unit-test-key" not in str(requests[0].url)
     assert body["generationconfig"]["responsemodalities"] == ["AUDIO"]
     assert body["generationconfig"]["speechconfig"]["voiceconfig"]["prebuiltvoiceconfig"]["voicename"] == "Kore"
-    assert body["contents"][0]["parts"][0]["text"].endswith("Open your blue bag.")
+    # Exactly the approved words and nothing else: the speech model reads aloud whatever
+    # it is sent (a style request was spoken to the child in a live test), and it rejects
+    # system instructions.
+    assert [part["text"] for part in body["contents"][0]["parts"]] == ["Open your blue bag."]
+    assert len(body["contents"]) == 1 and "systeminstruction" not in body
 
     replies.append((200, _blob_reply(b"\x01\x00" * 100, "audio/L16;rate=16000")))
     with wave.open(io.BytesIO(ai.generate_speech("Hi.", "Kore"))) as wav:
