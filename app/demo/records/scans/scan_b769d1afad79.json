@@ -1,0 +1,135 @@
+{
+ "id": "scan_b769d1afad79",
+ "zone": "Kitchen",
+ "photos": [
+  {
+   "id": "p1",
+   "url": "/media/scans/scan_b769d1afad79/p1.jpg",
+   "label": "Photo 1"
+  }
+ ],
+ "objects": [
+  {
+   "id": "o1",
+   "label": "wooden table",
+   "photo_id": "p1",
+   "bbox": [
+    0.044,
+    0.739,
+    0.522,
+    0.26
+   ],
+   "confirmed": true
+  },
+  {
+   "id": "o2",
+   "label": "wooden chair",
+   "photo_id": "p1",
+   "bbox": [
+    0.532,
+    0.737,
+    0.093,
+    0.263
+   ],
+   "confirmed": true
+  },
+  {
+   "id": "o3",
+   "label": "black refrigerator",
+   "photo_id": "p1",
+   "bbox": [
+    0.085,
+    0.227,
+    0.211,
+    0.503
+   ],
+   "confirmed": true
+  },
+  {
+   "id": "o4",
+   "label": "rice cooker",
+   "photo_id": "p1",
+   "bbox": [
+    0.064,
+    0.488,
+    0.117,
+    0.138
+   ],
+   "confirmed": true
+  },
+  {
+   "id": "o5",
+   "label": "kitchen counter",
+   "photo_id": "p1",
+   "bbox": [
+    0.608,
+    0.492,
+    0.392,
+    0.508
+   ],
+   "confirmed": true
+  },
+  {
+   "id": "o6",
+   "label": "kitchen sink",
+   "photo_id": "p1",
+   "bbox": [
+    0.439,
+    0.414,
+    0.089,
+    0.024
+   ],
+   "confirmed": true
+  },
+  {
+   "id": "o7",
+   "label": "dish rack",
+   "photo_id": "p1",
+   "bbox": [
+    0.751,
+    0.454,
+    0.106,
+    0.13
+   ],
+   "confirmed": true
+  },
+  {
+   "id": "o8",
+   "label": "towel",
+   "photo_id": "p1",
+   "bbox": [
+    0.331,
+    0.098,
+    0.065,
+    0.255
+   ],
+   "confirmed": true
+  },
+  {
+   "id": "o9",
+   "label": "trash can",
+   "photo_id": "p1",
+   "bbox": [
+    0.36,
+    0.496,
+    0.047,
+    0.084
+   ],
+   "confirmed": true
+  },
+  {
+   "id": "o10",
+   "label": "stove",
+   "photo_id": "p1",
+   "bbox": [
+    0.563,
+    0.48,
+    0.095,
+    0.052
+   ],
+   "confirmed": true
+  }
+ ],
+ "status": "confirmed",
+ "created_at": "2026-12-05T07:42:09.476Z"
+}

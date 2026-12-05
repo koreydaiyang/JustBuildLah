@@ -2,7 +2,8 @@
 
    - accountMenu     the "Child" / "Admin" dropdown in the header
    - adultOnly       wraps any grown-up page behind the 6-digit passcode
-   - mountAdultInbox everything waiting for a grown-up: new guides, and photos a child sent in
+   - mountAdultInbox everything waiting for a grown-up: something worrying their child said,
+                     new guides, and photos a child sent in
    - mountAdultSettings  change the passcode, turn talking on or off, lock
    - mountChildSettings  comfort choices kept on this device
    - small helpers the child and plan pages use (waiting guides, the kind of lesson)
@@ -104,6 +105,13 @@ const STYLES = `
 .hsa-switch.is-drawn:checked::after { translate: 22px 0; }
 @media (prefers-reduced-motion: reduce) { .hsa-switch.is-drawn, .hsa-switch.is-drawn::after { transition: none; } }
 .hsa-form { display: flex; flex-direction: column; gap: var(--space-3); max-width: 420px; }
+.hsa-flag { width: 10px; height: 10px; border-radius: 50%; background: var(--color-error, #b3261e); flex: none; }
+.hsa-alert { gap: var(--space-3); padding: var(--space-4); border-left: 6px solid var(--color-error, #b3261e); max-width: 760px; }
+.hsa-alert blockquote {
+  margin: 0; padding: 12px 16px; border-radius: var(--radius-md); background: var(--color-neutral-100);
+  font-size: 20px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere;
+}
+.hsa-alert p { margin: 0; font-size: 16px; }
 .hsa-form .hsa-code { font-size: 22px; min-height: 52px; }
 `;
 
@@ -112,6 +120,7 @@ const STYLES = `
 const KNOWN_FOR_MS = 5 * 60_000; // how long a "yes, unlocked" from the server is trusted before asking again
 let unlockedUntil = 0;
 let waiting = null; // how many things wait for a grown-up, once known
+let toldAboutAlerts = false; // a grown-up is taken to an unread alert once per visit, not on every page
 
 export const adultUnlocked = () => Date.now() < unlockedUntil;
 const isAdultRoute = (route) => route.startsWith('/parent');
@@ -131,17 +140,48 @@ function paintDot() {
 async function countWaiting(ctx) {
   const api = xapi(ctx);
   try {
-    const [guides, requests] = await Promise.all([api('/api/admin/characters'), api('/api/admin/requests')]);
-    waiting = guides.filter((g) => g.review === 'pending').length + requests.filter((r) => r.status === 'pending').length;
+    const [guides, requests, alerts] = await Promise.all([
+      api('/api/admin/characters'), api('/api/admin/requests'), api('/api/admin/alerts').catch(() => []),
+    ]);
+    waiting = countOf(guides, requests, alerts);
   } catch {
     waiting = null;
   }
   paintDot();
 }
 
+const countOf = (guides, requests, alerts) =>
+  guides.filter((g) => g.review === 'pending').length
+  + requests.filter((r) => r.status === 'pending').length
+  + alerts.filter((a) => !a.seen).length;
+
+/** Something a child said is waiting to be read: say so and go to it, once. */
+function showAlertsFirst(ctx, status) {
+  if (!status || !(status.alerts > 0) || toldAboutAlerts) return false;
+  toldAboutAlerts = true;
+  ctx.showToast('Your child said something you should read. It is at the top of Reviews.');
+  ctx.go('/parent/inbox');
+  return true;
+}
+
+// The child pages may know only that something waits for a grown-up, never what.
+let attention = { at: 0, on: false };
+async function needsGrownUp(shell) {
+  if (Date.now() - attention.at < 30_000) return attention.on;
+  try {
+    const settings = await xapi(shell)('/api/app/settings');
+    attention = { at: Date.now(), on: Boolean(settings.attention) };
+  } catch {
+    attention = { at: Date.now(), on: false };
+  }
+  return attention.on;
+}
+
 async function lock(ctx) {
   unlockedUntil = 0;
   waiting = null;
+  toldAboutAlerts = false;
+  attention.at = 0;
   try { await xapi(ctx)('/api/admin/lock', { method: 'POST', skipGate: true }); } catch {}
 }
 
@@ -179,6 +219,15 @@ export function accountMenu(shell) {
         link('Settings', 'Movement and voice', '#/child/settings', 'eye'),
         link('Admin', 'For grown-ups · needs the passcode', '#/parent', 'lock'),
       ];
+  const flag = el('span', { className: 'hsa-flag', hidden: true, role: 'img', 'aria-label': 'Something is waiting for a grown-up' });
+  if (!inAdmin) {
+    needsGrownUp(shell).then((on) => {
+      if (!on) return;
+      flag.hidden = false;
+      const note = items[1].querySelector('small');
+      if (note) note.textContent = 'Something is waiting for a grown-up';
+    });
+  }
   const list = el('nav', { 'aria-label': inAdmin ? 'Admin menu' : 'Child menu' }, items);
 
   // Without the Popover API the same links simply sit in the header.
@@ -186,7 +235,7 @@ export function accountMenu(shell) {
 
   const trigger = el('button', {
     className: 'btn btn-secondary btn-body hsa-trigger', type: 'button', popovertarget: id, 'aria-expanded': 'false',
-  }, icon(inAdmin ? 'shield' : 'user', 18), inAdmin ? 'Admin' : 'Child', el('span', { className: 'hsa-caret', 'aria-hidden': 'true' }, '▾'));
+  }, icon(inAdmin ? 'shield' : 'user', 18), inAdmin ? 'Admin' : 'Child', flag, el('span', { className: 'hsa-caret', 'aria-hidden': 'true' }, '▾'));
   pop = el('div', { id, popover: 'auto', className: 'hsa-pop' }, list);
   pop.addEventListener('toggle', (event) => {
     const open = event.newState === 'open';
@@ -247,6 +296,7 @@ function passcodeScreen(root, ctx, onUnlocked) {
         const status = await api('/api/admin/unlock', { method: 'POST', body: { passcode: input.value }, skipGate: true });
         unlockedUntil = Date.now() + KNOWN_FOR_MS;
         await countWaiting(ctx);
+        if (showAlertsFirst(ctx, status)) return;
         if (status.default_passcode) ctx.showToast('The passcode is still the starting one. You can change it in Settings.');
         onUnlocked();
       } catch (err) {
@@ -296,7 +346,8 @@ export function adultOnly(handler) {
         if (status.unlocked) {
           unlockedUntil = Date.now() + KNOWN_FOR_MS;
           await countWaiting(ctx);
-          if (!disposed) ctx.go(window.location.hash); // draw the page again, now with the grown-up step bar
+          if (disposed || showAlertsFirst(ctx, status)) return;
+          ctx.go(window.location.hash); // draw the page again, now with the grown-up step bar
         } else {
           unlockedUntil = 0;
           passcodeScreen(root, ctx, () => { if (!disposed) ctx.go(window.location.hash); });
@@ -535,6 +586,47 @@ function requestCard(request, scan, ctx, reload, onCleanup) {
   );
 }
 
+const CONCERN_TEXT = {
+  'hurting themselves': 'It may be about hurting themselves.',
+  'hurting someone': 'It may be about hurting someone.',
+  'being hurt by someone': 'It may be about someone hurting or frightening them.',
+  'being in danger': 'It may mean they were in danger at that moment.',
+  'something worrying': 'It may be something that worries them.',
+};
+
+/** Something a child said to their guide that a grown-up should read. Not a judgement of
+    the child: only their own words, when they said them, and what to do next. */
+function alertCard(alert, ctx, reload) {
+  const api = xapi(ctx);
+  let busy = false;
+  const button = el('button', {
+    className: 'btn btn-primary btn-body', type: 'button', style: { alignSelf: 'flex-start' },
+    onClick: async () => {
+      if (busy) return;
+      busy = true;
+      button.disabled = true;
+      try {
+        await api(`/api/admin/alerts/${encodeURIComponent(alert.id)}/seen`, { method: 'POST' });
+        reload();
+      } catch (err) {
+        if (relock(ctx, err)) return;
+        busy = false;
+        button.disabled = false;
+        ctx.showToast(err.detail || 'Could not save that. Please try again.');
+      }
+    },
+  }, icon('check', 16), 'I have read this');
+  return el('article', { className: 'card hsa-alert' },
+    el('div', { className: 'card-kicker' },
+      `Said to ${alert.guide_name} · ${formatDateTime(alert.created_at)}${alert.lesson_title ? ` · during “${alert.lesson_title}”` : ''}`),
+    el('blockquote', null, `“${alert.words}”`),
+    el('p', null, `Your child typed or said this to their guide. ${CONCERN_TEXT[alert.concern] || CONCERN_TEXT['something worrying']} The guide answered: “Please tell a grown-up you trust now.”`),
+    el('p', null, 'Talk with your child calmly, today. If you think they are in danger right now, call your local emergency number.'),
+    el('p', { className: 'hsa-small' }, 'HomeSteps only matched their words; it has not assessed your child and cannot contact anyone. When you mark this as read, the words are erased from HomeSteps.'),
+    button,
+  );
+}
+
 export function mountAdultInbox(root, ctx) {
   ensureStyles('hsa-styles', STYLES);
   const api = xapi(ctx);
@@ -547,15 +639,18 @@ export function mountAdultInbox(root, ctx) {
     clear(root);
     root.appendChild(loadingState('Looking for things to review…'));
     try {
-      const [guides, requests] = await Promise.all([api('/api/admin/characters'), api('/api/admin/requests')]);
+      const [guides, requests, alerts] = await Promise.all([
+        api('/api/admin/characters'), api('/api/admin/requests'), api('/api/admin/alerts').catch(() => []),
+      ]);
       const scans = {};
       await Promise.all(requests.filter((r) => r.scan_id && r.status === 'pending').map(async (r) => {
         try { scans[r.scan_id] = await api(`/api/home/scans/${encodeURIComponent(r.scan_id)}`); } catch {}
       }));
       if (disposed) return;
-      waiting = guides.filter((g) => g.review === 'pending').length + requests.filter((r) => r.status === 'pending').length;
+      waiting = countOf(guides, requests, alerts);
+      toldAboutAlerts = true; // they are looking at the list now
       paintDot();
-      render(guides, requests, scans);
+      render(guides, requests, scans, alerts);
     } catch (err) {
       if (disposed || relock(ctx, err)) return;
       clear(root);
@@ -563,8 +658,10 @@ export function mountAdultInbox(root, ctx) {
     }
   };
 
-  const render = (guides, requests, scans) => {
+  const render = (guides, requests, scans, alerts) => {
     clear(root);
+    const unread = alerts.filter((a) => !a.seen);
+    const read = alerts.filter((a) => a.seen);
     const onCleanup = (fn) => cleanups.push(fn);
     const newGuides = guides.filter((g) => g.review === 'pending');
     const oldGuides = guides.filter((g) => g.review !== 'pending');
@@ -580,7 +677,13 @@ export function mountAdultInbox(root, ctx) {
             'Your child sees a new guide, or anything about a photo they sent, only after you have looked at it here. Lessons are reviewed and published in the Review step, as before.'),
         ),
       ),
-      newGuides.length === 0 && openRequests.length === 0
+      unread.length
+        ? el('div', { className: 'hs-section', style: { gap: 'var(--space-3)' } },
+            el('div', { className: 'card-kicker' }, `Something your child said (${unread.length})`),
+            unread.map((alert) => alertCard(alert, ctx, load)),
+          )
+        : null,
+      unread.length === 0 && newGuides.length === 0 && openRequests.length === 0
         ? emptyState({ title: 'Nothing is waiting', body: 'New guides your child makes and photos they send in will appear here for you to check.' })
         : null,
       newGuides.length
@@ -595,9 +698,15 @@ export function mountAdultInbox(root, ctx) {
             el('div', { className: 'hsa-grid' }, openRequests.map((request) => requestCard(request, scans[request.scan_id], ctx, load, onCleanup))),
           )
         : null,
-      oldGuides.length || closedRequests.length
+      oldGuides.length || closedRequests.length || read.length
         ? el('div', { className: 'hs-section', style: { gap: 'var(--space-2)' } },
             el('div', { className: 'card-kicker' }, 'Already decided'),
+            read.map((alert) =>
+              el('div', { className: 'hsa-done' },
+                el('strong', null, `Something your child said to ${alert.guide_name}`),
+                el('span', { className: 'tag tag-neutral' }, 'Read · words erased'),
+                el('span', { className: 'hsa-small', style: { marginLeft: 'auto' } }, formatDateTime(alert.created_at)),
+              )),
             oldGuides.map((guide) => reviewedRow(guide, ctx, load)),
             closedRequests.map((request) =>
               el('div', { className: 'hsa-done' },
@@ -687,7 +796,7 @@ export function mountAdultSettings(root, ctx) {
     const talkNote = el('p', { className: 'hsa-small' });
     const describeTalk = (on) => {
       talkNote.textContent = on
-        ? 'On: during practice your child can ask their guide a question by typing, tapping or speaking. Answers are short and checked by the same safety rules as lessons. What your child says or types is not kept; only the guide’s spoken answer is saved, so it does not have to be made twice.'
+        ? 'On: during practice your child can ask their guide a question by typing, tapping or speaking. Answers are short and checked by the same safety rules as lessons. What your child says or types is not kept, with one exception: if their words suggest they may be hurt or in danger, the guide tells them to find a grown-up and those words are kept in Reviews until you have read them.'
         : 'Off: the talk button is hidden for your child.';
     };
     describeTalk(settings.talk_enabled);

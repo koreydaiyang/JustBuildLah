@@ -5,8 +5,12 @@ Google AI together with the lesson they are practising; the answer comes back as
 a gesture for the guide to make and, when it is about one of the things in the photo,
 which one to point at. The text is checked by the same safety screen as lesson steps
 before it is shown or spoken, which is why this is turn-by-turn rather than a raw audio
-stream. What the child says is never stored: not the recording, not the words. Only the
-guide's own spoken reply is kept, as cached audio under the guide."""
+stream. What the child says is not stored: not the recording, not the words. Only the
+guide's own spoken reply is kept, as cached audio under the guide.
+
+The one exception is a worry. When the child's words suggest they may be hurt or in
+danger, the guide says one fixed sentence that sends them to a grown-up, and those words
+are left as a note for the adults (app/admin/alerts.py) until one of them has read it."""
 
 from __future__ import annotations
 
@@ -17,6 +21,7 @@ import wave
 
 from fastapi import HTTPException
 
+from app.admin import alerts
 from app.admin import service as admin
 from app.child import service
 from app.config import get_settings
@@ -44,7 +49,15 @@ TALK_SYSTEM = (
     "guide, and simple friendly small talk. If the child asks about anything involving heat, cooking, "
     "sharp tools, electricity, medicine, chemicals, climbing or going out alone, or anything unsafe, "
     "upsetting or outside those topics, say kindly that a grown-up can help with that, and say nothing "
-    "more about it. If you cannot make out what the child said, say so simply. "
+    "more about it. The one exception is a lesson marked KEEP-SAFE LESSON in the data: for the things "
+    "that lesson names you may repeat the lesson's own rule about staying away, in the lesson's words, "
+    "and still nothing about how they work or are used. "
+    "If you cannot make out what the child said, say so simply. "
+    "concern: 'none' unless the child's own words suggest that they may hurt themselves, that they mean "
+    "to hurt someone, that someone is hurting or frightening them, or that they are in danger right now; "
+    "then name which, or 'something worrying' if it fits none. Play, stories and jokes about characters "
+    "are 'none'. When concern is not 'none', reply only that you are glad they told you and that they "
+    "should tell a grown-up they trust now. "
     "heard: the child's words exactly as said or typed, or empty if you could not make any out. "
     "gesture: wave for hello or goodbye; point when you talk about one listed thing, and then set "
     "object_id to it; think when you are unsure or sending the child to a grown-up; cheer for praise; "
@@ -54,6 +67,7 @@ TALK_SYSTEM = (
 LINES = {
     "en": {
         "grown_up": "A grown-up can help with that.",
+        "tell": "Thank you for telling me. This is important. Please tell a grown-up you trust now.",
         "not_heard": "I could not hear that. You can try again, or tap a question.",
         "busy": "I cannot answer right now. You can try again in a little while.",
         "sample": "I can talk with you when a grown-up turns on live mode.",
@@ -61,6 +75,7 @@ LINES = {
     },
     "zh": {
         "grown_up": "这件事可以请大人帮忙。",
+        "tell": "谢谢你告诉我。这很重要。请现在就告诉一个你信任的大人。",
         "not_heard": "我没有听清楚。你可以再说一次，或者点一个问题。",
         "busy": "我现在回答不了。你可以等一会儿再试。",
         "sample": "大人打开实时模式后，我就可以和你说话了。",
@@ -105,10 +120,12 @@ def _things(scan: Scan | None, lesson: Lesson | None) -> dict[str, TalkTarget]:
     if scan is None or lesson is None:
         return {}
     photos = {step.photo_id for step in lesson.steps}
+    # A keep-safe lesson is about such a thing, so the guide may point at the ones it names.
+    taught = {object_id for step in lesson.steps for object_id in step.object_ids} if lesson.kind == "safety" else set()
     return {
         obj.id: TalkTarget(object_id=obj.id, label=obj.label, photo_id=obj.photo_id, bbox=obj.bbox)
         for obj in scan.objects
-        if obj.confirmed and obj.photo_id in photos and not safety.unsafe_reason(obj.label)
+        if obj.confirmed and obj.photo_id in photos and (obj.id in taught or not safety.unsafe_reason(obj.label))
     }
 
 
@@ -146,6 +163,17 @@ def take_turn(
             source="gemini_tts" if url else "browser",
         )
 
+    def worry(kind: str, words: str) -> TalkResponse:
+        """The child may be hurt or in danger: one fixed sentence for them, a note for the adults."""
+        alerts.raise_alert(kind, words, character.name, lesson.title if lesson else None)
+        return answer(lines["tell"], "idle", heard=words)
+
+    # Typed words are checked before anything else, so this works in sample mode and
+    # when Google AI cannot be reached, and no model wording is involved.
+    typed_worry = safety.concern(typed) if audio is None else None
+    if typed_worry:
+        return worry(typed_worry, typed)
+
     if settings.demo_mode:  # sample mode never pretends to understand speech or free text
         return answer(lines["sample_step"].format(instruction=step.instruction) if step else lines["sample"], "idle")
 
@@ -157,6 +185,8 @@ def take_turn(
     ]
     if lesson:
         context.append(f"LESSON: {lesson.title}")
+        if lesson.kind == "safety":
+            context.append("KEEP-SAFE LESSON: its steps are its rules.")
         context += [f"STEP {number}: {s.instruction}" for number, s in enumerate(lesson.steps, start=1)]
     if step:
         context.append(f"THE CHILD IS ON: {step.instruction} (hint: {step.hint})")
@@ -183,7 +213,11 @@ def take_turn(
     reply = _clean(turn.reply, 240)
     if audio is not None and not heard:
         return answer(lines["not_heard"], "think", heard="")
-    if not reply or safety.unsafe_reason(reply):
+    heard_worry = safety.concern(heard) or (turn.concern if turn.concern != "none" else None)
+    if heard_worry:
+        return worry(heard_worry, heard)
+    screen = safety.keep_away_problem if lesson is not None and lesson.kind == "safety" else safety.unsafe_reason
+    if not reply or screen(reply):
         # Whatever the model wrote, an answer that touches an excluded topic is replaced
         # by the one fixed sentence, before it is shown or spoken.
         if reply:

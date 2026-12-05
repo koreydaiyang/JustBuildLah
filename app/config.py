@@ -64,7 +64,9 @@ class Settings:
     gcs_bucket: str
     gcs_prefix: str
     media_cache_bytes: int
-    # Demo access gate
+    # Bundled demo material (a guide, a kitchen, two lessons), put in place once
+    seed_demo: bool
+    # Optional access gate; off unless DEMO_ACCESS_CODE is set
     demo_access_code: str
     demo_signing_secret: str
     demo_session_hours: int
@@ -82,11 +84,13 @@ class Settings:
 
     @property
     def gate_mode(self) -> str:
-        """"code": cookie required. "open": local dev, no gate.
-        "readonly": a deployed service that lacks either the access code or durable
-        storage, so nothing paid or writable is reachable and nothing lands on
-        container disk. The bundled sample can still be read in sample mode."""
-        if self.deployed and (not self.demo_access_code or self.storage_backend != "gcs"):
+        """"open": no gate; anyone with the address can use the app. This is the normal
+        state, deployed or local. MAX_PAID_CALLS still caps what an instance may spend.
+        "code": only when DEMO_ACCESS_CODE is set on purpose; a cookie is then required.
+        "readonly": a deployed service without durable storage, so nothing paid or
+        writable is reachable and nothing lands on container disk. The bundled sample
+        can still be read in sample mode."""
+        if self.deployed and self.storage_backend != "gcs":
             return "readonly"
         return "code" if self.demo_access_code else "open"
 
@@ -128,6 +132,7 @@ def get_settings() -> Settings:
         gcs_bucket=_text("GCS_BUCKET"),
         gcs_prefix=_text("GCS_PREFIX", "homesteps-demo").strip("/"),
         media_cache_bytes=max(0, _int("MEDIA_CACHE_MB", 48)) * MIB,
+        seed_demo=_flag("SEED_DEMO", True),
         demo_access_code=_text("DEMO_ACCESS_CODE"),
         demo_signing_secret=_text("DEMO_SIGNING_SECRET"),
         demo_session_hours=min(72, max(1, _int("DEMO_SESSION_HOURS", 12))),

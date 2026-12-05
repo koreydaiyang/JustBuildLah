@@ -115,6 +115,9 @@ class Lesson(Record):
     status: Literal["draft", "published"]
     steps: list[Step]
     created_at: str
+    # "skill": the child does a task. "tour": the things in a place, one per step.
+    # "safety": a keep-safe rule about something the child must not use, such as a stove.
+    kind: Literal["skill", "tour", "safety"] = "skill"
 
 
 class Expressions(Record):
@@ -330,12 +333,33 @@ class PasscodeChange(Record):
 class AdminStatus(Record):
     unlocked: bool
     default_passcode: bool | None = None  # only told to an adult who is already inside
+    alerts: int | None = None  # unread things a child said that an adult should hear about; same rule
 
 
 class AppSettings(Record):
     """Family-wide choices an adult makes in the admin area."""
 
     talk_enabled: bool = True
+
+
+class ChildAppSettings(AppSettings):
+    """What the child's pages may know. `attention` only says that something is waiting
+    for a grown-up, never what."""
+
+    attention: bool = False
+
+
+class Alert(Record):
+    """Something a child said to their guide that a grown-up should hear about. Only an
+    adult who is inside can read these. `words` is emptied once it has been read."""
+
+    id: str
+    created_at: str
+    concern: Literal["hurting themselves", "hurting someone", "being hurt by someone", "being in danger", "something worrying"]
+    words: str
+    guide_name: str
+    lesson_title: str | None = None
+    seen: bool = False
 
 
 class ApproveBody(Record):
@@ -454,6 +478,8 @@ class TalkTurn(Record):
     reply: str
     gesture: Literal["idle", "wave", "point", "think", "cheer"]
     object_id: str | None = None
+    # Whether the child's own words suggest they may be hurt or in danger.
+    concern: Literal["none", "hurting themselves", "hurting someone", "being hurt by someone", "being in danger", "something worrying"] = "none"
 
 
 class DetectionResult(Record):
@@ -476,6 +502,15 @@ class DraftLesson(Record):
     problem: str
     title: str
     steps: list[DraftStep]
+    # Things the adult's aim depends on that are not among the confirmed objects.
+    missing_things: list[str] = Field(default_factory=list)
+
+
+class SafetyDraft(DraftLesson):
+    """A keep-safe lesson. "use" means the aim would have the child handle or operate
+    the thing, which is never drafted."""
+
+    approach: Literal["keep_away", "use"]
 
 
 class CharacterDescription(Record):

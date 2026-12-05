@@ -19,7 +19,7 @@ from collections import deque
 from fastapi import HTTPException, Request
 
 from app.shared import store
-from app.shared.models import AppSettings, now_iso
+from app.shared.models import AppSettings, ChildAppSettings, now_iso
 
 log = logging.getLogger("homesteps.admin")
 
@@ -140,8 +140,20 @@ def change_passcode(current: str, new: str) -> None:
     store.mutate_record("admin", "settings", transform)
 
 
+def settings_record() -> dict:
+    return _record()
+
+
 def app_settings() -> AppSettings:
     return AppSettings(talk_enabled=bool(_record().get("talk_enabled", True)))
+
+
+def child_settings() -> ChildAppSettings:
+    """One read: whether talking is on, and whether anything is waiting for a grown-up."""
+    record = _record()
+    return ChildAppSettings(
+        talk_enabled=bool(record.get("talk_enabled", True)), attention=int(record.get("alerts_unread", 0)) > 0
+    )
 
 
 def update_settings(settings: AppSettings) -> AppSettings:

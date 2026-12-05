@@ -1,0 +1,133 @@
+{
+ "id": "char_f78c7077dc4d",
+ "name": "Benni",
+ "species": "stick figure character",
+ "visual_description": "A stick figure with a round head, short curved hair lines, simple dot eyes, and a curved smile. The body is a red rectangle filled with scribbled red crayon lines, marked with a white number 1 in the center. One thin black arm holds a large",
+ "personality": "Calm, patient, and steady",
+ "catchphrase": "Let us take the first step.",
+ "voice_name": "Kore",
+ "doodle_url": "/media/characters/char_f78c7077dc4d/doodle.png",
+ "avatar_url": "/media/characters/char_f78c7077dc4d/avatar.png",
+ "expressions": {
+  "happy": "/media/characters/char_f78c7077dc4d/pose_cheer.png",
+  "thinking": "/media/characters/char_f78c7077dc4d/pose_think.png",
+  "pointing": "/media/characters/char_f78c7077dc4d/pose_point_right.png",
+  "calm": "/media/characters/char_f78c7077dc4d/sprite.png"
+ },
+ "loops": {
+  "wave": null,
+  "talk": null,
+  "celebrate": null
+ },
+ "asset_status": "generated",
+ "created_at": "2026-12-05T07:12:24.068Z",
+ "rig": {
+  "width": 535,
+  "height": 640,
+  "sprite_url": "/media/characters/char_f78c7077dc4d/sprite.png",
+  "body_url": "/media/characters/char_f78c7077dc4d/rig_body.png",
+  "parts": [
+   {
+    "name": "arm_l",
+    "url": "/media/characters/char_f78c7077dc4d/rig_arm_l.png",
+    "pivot": [
+     0.2538,
+     0.5402
+    ],
+    "tip": [
+     0.1295,
+     0.644
+    ]
+   },
+   {
+    "name": "arm_r",
+    "url": "/media/characters/char_f78c7077dc4d/rig_arm_r.png",
+    "pivot": [
+     0.7468,
+     0.5428
+    ],
+    "tip": [
+     0.8708,
+     0.6419
+    ]
+   },
+   {
+    "name": "leg_l",
+    "url": "/media/characters/char_f78c7077dc4d/rig_leg_l.png",
+    "pivot": [
+     0.4125,
+     0.7315
+    ],
+    "tip": [
+     0.3712,
+     0.9011
+    ]
+   },
+   {
+    "name": "leg_r",
+    "url": "/media/characters/char_f78c7077dc4d/rig_leg_r.png",
+    "pivot": [
+     0.5846,
+     0.7373
+    ],
+    "tip": [
+     0.6316,
+     0.9052
+    ]
+   }
+  ]
+ },
+ "poses": {
+  "idle": {
+   "url": "/media/characters/char_f78c7077dc4d/sprite.png",
+   "width": 535,
+   "height": 640,
+   "scale": 1.0,
+   "foot_x": 0.5
+  },
+  "wave": {
+   "url": "/media/characters/char_f78c7077dc4d/pose_wave.png",
+   "width": 495,
+   "height": 640,
+   "scale": 0.999,
+   "foot_x": 0.5172
+  },
+  "point_left": {
+   "url": "/media/characters/char_f78c7077dc4d/pose_point_left.png",
+   "width": 514,
+   "height": 640,
+   "scale": 1.0,
+   "foot_x": 0.5564
+  },
+  "point_right": {
+   "url": "/media/characters/char_f78c7077dc4d/pose_point_right.png",
+   "width": 558,
+   "height": 640,
+   "scale": 0.999,
+   "foot_x": 0.4803
+  },
+  "think": {
+   "url": "/media/characters/char_f78c7077dc4d/pose_think.png",
+   "width": 356,
+   "height": 640,
+   "scale": 1.0,
+   "foot_x": 0.4298
+  },
+  "cheer": {
+   "url": "/media/characters/char_f78c7077dc4d/pose_cheer.png",
+   "width": 553,
+   "height": 640,
+   "scale": 1.0,
+   "foot_x": 0.4991
+  },
+  "talk": {
+   "url": "/media/characters/char_f78c7077dc4d/pose_talk.png",
+   "width": 429,
+   "height": 640,
+   "scale": 1.0,
+   "foot_x": 0.5
+  }
+ },
+ "motion": "poses",
+ "review": "approved"
+}
