@@ -1,4 +1,5 @@
 import pytest
+from conftest import FakeClient
 from google.api_core import exceptions as gexc
 
 from app.shared import store
@@ -83,56 +84,6 @@ def test_local_create_is_guarded_and_updates_are_atomic(client, tmp_path):
 
 
 # ---- GCS backend against an in-memory fake of the SDK surface we use ----------------
-
-
-class FakeBlob:
-    def __init__(self, bucket, name):
-        self.bucket, self.name = bucket, name
-
-    @property
-    def generation(self):
-        return self.bucket.objects[self.name][1]
-
-    def exists(self):
-        return self.name in self.bucket.objects
-
-    def download_as_bytes(self, if_generation_match=None):
-        if self.name not in self.bucket.objects:
-            raise gexc.NotFound("no such object")
-        data, generation, _ = self.bucket.objects[self.name]
-        if if_generation_match is not None and if_generation_match != generation:
-            raise gexc.PreconditionFailed("generation mismatch")
-        return data
-
-    def upload_from_string(self, data, content_type=None, if_generation_match=None):
-        current = self.bucket.objects.get(self.name)
-        current_generation = current[1] if current else 0
-        if if_generation_match is not None and if_generation_match != current_generation:
-            raise gexc.PreconditionFailed("generation mismatch")
-        self.bucket.counter += 1
-        self.bucket.objects[self.name] = (data if isinstance(data, bytes) else data.encode(), self.bucket.counter, content_type)
-
-
-class FakeBucket:
-    def __init__(self):
-        self.objects, self.counter = {}, 0
-
-    def blob(self, name):
-        return FakeBlob(self, name)
-
-    def get_blob(self, name):
-        return FakeBlob(self, name) if name in self.objects else None
-
-    def list_blobs(self, prefix=""):
-        return [FakeBlob(self, name) for name in sorted(self.objects) if name.startswith(prefix)]
-
-
-class FakeClient:
-    def __init__(self):
-        self.buckets = {}
-
-    def bucket(self, name):
-        return self.buckets.setdefault(name, FakeBucket())
 
 
 @pytest.fixture

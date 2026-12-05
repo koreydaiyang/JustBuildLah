@@ -16,6 +16,7 @@ import io
 import logging
 import re
 import threading
+import time
 import wave
 from typing import Any, Sequence, TypeVar
 
@@ -28,6 +29,8 @@ log = logging.getLogger("homesteps.ai")
 
 Part = str | tuple[bytes, str]
 T = TypeVar("T", bound=BaseModel)
+
+RETRY_PAUSE_SECONDS = 0.4
 
 _client: Any = None
 _lock = threading.Lock()
@@ -106,6 +109,21 @@ def _strip_additional_properties(node: Any) -> Any:
     return node
 
 
+def _thinking_config() -> Any:
+    """Opt-in only. Reasoning before answering is often the largest part of a text
+    call's latency, and these small extraction and drafting tasks rarely need much of
+    it. Which knob a model accepts differs by model family, so nothing is sent unless
+    the operator sets TEXT_THINKING_BUDGET or TEXT_THINKING_LEVEL after trying it."""
+    from google.genai import types
+
+    settings = get_settings()
+    if settings.text_thinking_level:
+        return types.ThinkingConfig(thinking_level=settings.text_thinking_level)
+    if settings.text_thinking_budget is not None:
+        return types.ThinkingConfig(thinking_budget=settings.text_thinking_budget)
+    return None
+
+
 def _run(what: str, model: str, attempt_fn) -> Any:
     """Call `attempt_fn` up to twice. Retries only transient transport/server errors and
     unusable output; a 4xx (bad key, no entitlement, quota, billing) fails at once."""
@@ -129,6 +147,8 @@ def _run(what: str, model: str, attempt_fn) -> Any:
             raise AIUnavailable("Google AI could not process this request.") from None
         except (errors.APIError, httpx.HTTPError) as exc:
             last = f"{type(exc).__name__} {getattr(exc, 'code', '')}".strip()
+            if attempt == 1:
+                time.sleep(RETRY_PAUSE_SECONDS)  # an overloaded or flaky backend rarely recovers instantly
         except _BadOutput as exc:
             last = str(exc)
         log.warning("%s: attempt %d failed (model=%s): %s", what, attempt, model, last)
@@ -145,18 +165,17 @@ def generate_json(parts: Sequence[Part], schema: type[T], system_instruction: st
     # The wire schema drops additionalProperties (not accepted everywhere); strictness is
     # enforced locally by validating against the Pydantic class, which forbids extras.
     wire_schema = _strip_additional_properties(schema.model_json_schema())
+    config = types.GenerateContentConfig(
+        system_instruction=system_instruction,
+        response_mime_type="application/json",
+        response_schema=wire_schema,
+        temperature=0.2,
+        thinking_config=_thinking_config(),
+    )
+    contents = _contents(parts)  # built once and reused if the call is retried
 
     def attempt() -> T:
-        response = get_client().models.generate_content(
-            model=model,
-            contents=_contents(parts),
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                response_mime_type="application/json",
-                response_schema=wire_schema,
-                temperature=0.2,
-            ),
-        )
+        response = get_client().models.generate_content(model=model, contents=contents, config=config)
         text = (response.text or "").strip()
         if not text:
             raise _BadOutput("empty response")

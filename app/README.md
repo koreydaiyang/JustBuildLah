@@ -37,7 +37,8 @@ docker run --rm -p 8080:8080 -e DEMO_MODE=1 homesteps
 ```
 
 Binds `0.0.0.0`, reads `PORT` (default 8080), one worker, non-root. The image contains
-only `app/`, `static/` and `requirements.txt`.
+only `app/`, `static/` and `requirements.txt`. The step-by-step cloud guide is
+[`DEPLOYMENT.md`](../DEPLOYMENT.md) in the repo root.
 
 ## Cloud Run settings the operator must supply
 
@@ -54,8 +55,37 @@ A deployed service missing the code or GCS refuses every write and paid call wit
 and writes nothing to container disk; `/healthz`, `/` and the sample GETs still work,
 which is enough for the early smoke deploy.
 
+## How it stays fast
+
+Every storage call on Cloud Run is a network round trip, so the design avoids them:
+
+- **Things that never change are kept in memory**: published lessons, guides, and
+  recently served photos and audio (`MEDIA_CACHE_MB`, default 48). Drafts and sessions
+  are always read fresh.
+- **Lists** (`/api/lessons`, `/api/sessions`, `/api/characters`) cost one listing call;
+  only records that changed since the last list are downloaded.
+- **Session actions** are one read and one conditional write. A concurrent change is
+  still refused with 409, never overwritten.
+- **Independent work runs side by side**: photo clean-up and uploads within a scan, and
+  the two model calls that make a guide.
+- **Speech is generated once per step and voice.** Two taps at the same moment share
+  one model call; repeats are answered without touching storage.
+- **Cold start**: the app is compiled into the image, and on Cloud Run the storage and
+  AI connections are opened in the background at start.
+
+All of this assumes one instance (`--max-instances 1`), which the deployment guide
+already requires. After deleting bucket data by hand, deploy a new revision.
+
+`TEXT_THINKING_BUDGET` / `TEXT_THINKING_LEVEL` can cut the wait for detection and
+drafting. They are off by default and must be tried against the real model first.
+
 ## Notes for the frontend
 
+- `/media/*` responses are cacheable for a day (`private, immutable`) and support byte
+  ranges, so audio can seek and replays cost nothing. A media URL never changes content.
+- `/static/*` is gzip-compressed for browsers that accept it, and browsers re-check each
+  file on load (a 304 when unchanged), so a redeploy shows the new frontend at once
+  without cache-busting file names. Nothing to do on your side.
 - Errors are always `{"detail": "<one readable string>"}`, including 422s.
 - Creates return 201; everything else 200.
 - 401 means "show the access-code screen", then `POST /api/demo/unlock {code}`.

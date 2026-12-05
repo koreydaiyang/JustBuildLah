@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
+import threading
 
 from fastapi import HTTPException
 
@@ -40,11 +41,17 @@ def _conflict(detail: str) -> HTTPException:
 
 
 def load_character(character_id: str) -> Character:
-    return Character.model_validate(store.get_record("characters", character_id))
+    # A guide is complete when it is created and is never edited, so it is safe to keep.
+    return Character.model_validate(store.get_final_record("characters", character_id, lambda _record: True))
+
+
+def _is_published(record: dict) -> bool:
+    return record.get("status") == "published"
 
 
 def _published_lesson(lesson_id: str) -> Lesson:
-    lesson = Lesson.model_validate(store.get_record("lessons", lesson_id))
+    # Published lessons are immutable, so they are kept in memory; drafts never are.
+    lesson = Lesson.model_validate(store.get_final_record("lessons", lesson_id, _is_published))
     if lesson.status != "published":
         raise _conflict("This lesson has not been published by a grown-up yet.")
     return lesson
@@ -92,10 +99,26 @@ def create_character(doodle: bytes, name: str | None) -> Character:
     avatar_url, asset_status = doodle_url, "original_doodle"
 
     if not settings.demo_mode:
-        try:
-            described = ai.generate_json(
-                ["Describe this drawing.", (clean, mime)], CharacterDescription, DESCRIBE_SYSTEM
-            )
+
+        def describe() -> CharacterDescription | None:
+            try:
+                return ai.generate_json(["Describe this drawing.", (clean, mime)], CharacterDescription, DESCRIBE_SYSTEM)
+            except ai.AIUnavailable as exc:
+                log.warning("Character description unavailable for %s: %s", character_id, exc)
+                return None
+
+        def draw() -> bytes | None:
+            try:
+                return ai.generate_image([AVATAR_PROMPT, (clean, mime)])
+            except ai.AIUnavailable as exc:
+                # Honest fallback: the child's own drawing is the guide.
+                log.warning("Avatar generation unavailable for %s: %s", character_id, exc)
+                return None
+
+        # The two calls do not depend on each other (the image model works from the
+        # drawing itself), so the wait is the slower of the two rather than their sum.
+        described, avatar = store.parallel(lambda task: task(), [describe, draw])
+        if described is not None:
             profile.update(
                 name=given_name or _clean(described.name, 24) or "My guide",
                 species=_clean(described.species, 40) or _DEFAULTS["species"],
@@ -103,16 +126,9 @@ def create_character(doodle: bytes, name: str | None) -> Character:
                 personality=_clean(described.personality, 80) or _DEFAULTS["personality"],
                 catchphrase=_clean(described.catchphrase, 80) or _DEFAULTS["catchphrase"],
             )
-        except ai.AIUnavailable as exc:
-            log.warning("Character description unavailable for %s: %s", character_id, exc)
-        try:
-            prompt = f"{AVATAR_PROMPT} The drawing shows: {profile['visual_description']}"
-            avatar = ai.generate_image([prompt, (clean, mime)])
+        if avatar is not None:
             avatar_url = store.save_media("characters", character_id, "avatar.png", avatar)
             asset_status = "generated"
-        except ai.AIUnavailable as exc:
-            # Honest fallback: the child's own drawing is the guide.
-            log.warning("Avatar generation unavailable for %s: %s", character_id, exc)
 
     character = Character(
         id=character_id,
@@ -126,6 +142,7 @@ def create_character(doodle: bytes, name: str | None) -> Character:
         **profile,
     )
     store.put_record("characters", character.id, character.model_dump())
+    store.remember_final_record("characters", character.id, character.model_dump())  # never edited again
     return character
 
 
@@ -170,10 +187,10 @@ def load_session(session_id: str) -> Session:
 def apply_action(session_id: str, body: SessionAction) -> Session:
     """The server is the only authority on session state. Nothing the client sends can
     set the index or the results; it can only request one transition for the current step."""
-    lesson = Lesson.model_validate(store.get_record("lessons", load_session(session_id).lesson_id))
 
     def transform(current: dict) -> dict:
-        session = Session.model_validate(current)  # re-read inside the guarded update
+        session = Session.model_validate(current)  # the only read of the session: inside the guarded update
+        lesson = _published_lesson(session.lesson_id)  # immutable, normally served from memory
         if session.status == "finished":
             raise _conflict("This practice is finished. Start a new one to practise again.")
 
@@ -234,6 +251,17 @@ def apply_action(session_id: str, body: SessionAction) -> Session:
 
 # ---- narration ---------------------------------------------------------------------
 
+_speech_locks: dict[str, threading.Lock] = {}
+_speech_locks_guard = threading.Lock()
+
+
+def _speech_lock(name: str) -> threading.Lock:
+    """One lock per audio file, so two taps on Play never pay for the same speech twice."""
+    with _speech_locks_guard:
+        if len(_speech_locks) > 4000:
+            _speech_locks.clear()
+        return _speech_locks.setdefault(name, threading.Lock())
+
 
 def narrate(body: NarrationRequest) -> NarrationResponse:
     """Speak the exact approved narration or hint. No free text is accepted, so nothing
@@ -257,12 +285,18 @@ def narrate(body: NarrationRequest) -> NarrationResponse:
     digest = hashlib.sha256(key.encode("utf-8")).hexdigest()[:24]
     filename = f"tts_{digest}.wav"
     url = store.media_url("characters", character.id, filename)
-    if store.media_exists(url):  # Repeat never pays twice
-        return NarrationResponse(audio_url=url, text=text, source="gemini_tts")
-    try:
-        audio = ai.generate_speech(text, voice)
-    except ai.AIUnavailable as exc:
-        log.warning("Narration unavailable (lesson=%s step=%s): %s", lesson.id, step.id, exc)
-        return browser
-    store.save_media("characters", character.id, filename, audio)
-    return NarrationResponse(audio_url=url, text=text, source="gemini_tts")
+    ready = NarrationResponse(audio_url=url, text=text, source="gemini_tts")
+    if store.media_known(url):  # Repeat: answered from memory, no storage call and no model call
+        return ready
+    with _speech_lock(filename):
+        # One storage check, made while holding the lock: it also covers audio generated
+        # by another request while we waited, or by an earlier instance.
+        if store.media_exists(url):
+            return ready
+        try:
+            audio = ai.generate_speech(text, voice)
+        except ai.AIUnavailable as exc:
+            log.warning("Narration unavailable (lesson=%s step=%s): %s", lesson.id, step.id, exc)
+            return browser
+        store.save_media("characters", character.id, filename, audio)
+    return ready

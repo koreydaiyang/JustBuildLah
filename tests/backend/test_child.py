@@ -1,4 +1,5 @@
 import io
+import threading
 import wave
 from concurrent.futures import ThreadPoolExecutor
 
@@ -68,9 +69,21 @@ def test_live_character_is_generated_from_the_drawing(live):
     assert character["avatar_url"].endswith("/avatar.png") and character["doodle_url"].endswith("/doodle.png")
     assert client.get(character["avatar_url"]).headers["content-type"] == "image/png"
     image_call = next(call for call in fake.calls if call[0] == "image")
-    assert "Keep the original shapes" in image_call[1][0] and "one big eye" in image_call[1][0]
+    assert "Keep the original shapes" in image_call[1][0]
     assert image_call[1][1][1] == "image/png"  # the child's own drawing is the reference
     assert fake.count("image") == 1  # one image per character, no extra poses
+
+
+def test_description_and_avatar_are_requested_at_the_same_time(live, monkeypatch):
+    client, fake = live
+    fake.json["CharacterDescription"] = [DESCRIPTION]
+    fake.image = [_avatar_png()]
+    together = threading.Barrier(2, timeout=5)  # breaks unless both calls are in flight at once
+    describe, draw = fake.generate_json, fake.generate_image
+    monkeypatch.setattr(ai, "generate_json", lambda *a: (together.wait(), describe(*a))[1])
+    monkeypatch.setattr(ai, "generate_image", lambda *a: (together.wait(), draw(*a))[1])
+    character = _post_doodle(client).json()
+    assert character["asset_status"] == "generated" and character["name"] == "Rex"
 
 
 def test_a_given_name_wins_over_the_models_name(live):

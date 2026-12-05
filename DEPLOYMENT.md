@@ -143,6 +143,21 @@ A missing or failing model never breaks the app. It degrades in a labelled way:
 | Avatar generation | Uses the child's own drawing, `asset_status: "original_doodle"` |
 | Speech | Returns `source: "browser"` so the UI can use browser speech or text |
 
+**Optional: faster text calls.** Much of the wait for object detection and lesson
+drafting can be the model reasoning before it answers. You can limit that with one of
+two settings, both off by default:
+
+```ini
+TEXT_THINKING_BUDGET=0        # a token budget, for models that take a budget
+TEXT_THINKING_LEVEL=low       # a named level, for models that take a level
+```
+
+Which one a model accepts, and which values, depends on the model, so check its page in
+AI Studio and set only one (the level wins if both are set). Then run the check above
+again: a model that rejects the setting fails with "could not process this request".
+Also compare one drafted lesson with and without it before the demo, because less
+reasoning can mean a weaker draft. This has not been tried against a live model yet.
+
 ## 4. Check the container (optional)
 
 ```bash
@@ -154,6 +169,9 @@ curl -s localhost:8080/healthz
 The image holds only `app/`, `static/` and `requirements.txt`. It binds `0.0.0.0`,
 reads `PORT` (default 8080), runs one worker and does not run as root. Cloud Build
 produces the same image in Part 6, so this step only saves you a failed cloud build.
+
+Run this way, the sample lesson is stored in `/app/data` inside the container, the one
+folder the service may write to, and is gone when the container stops.
 
 ---
 
@@ -260,7 +278,7 @@ gcloud run deploy "$SERVICE_NAME" \
   --allow-unauthenticated \
   --set-secrets "DEMO_ACCESS_CODE=homesteps-demo-code:latest" \
   --set-env-vars "DEMO_MODE=1,STORAGE_BACKEND=gcs,GCS_BUCKET=$BUCKET,GCS_PREFIX=homesteps-smoke" \
-  --timeout 300 --memory 1Gi --max-instances 1 --concurrency 10
+  --timeout 300 --memory 1Gi --max-instances 1 --concurrency 10 --cpu-boost
 
 export SERVICE_URL="$(gcloud run services describe "$SERVICE_NAME" --region "$REGION" --format='value(status.url)')"
 echo "$SERVICE_URL"
@@ -281,6 +299,8 @@ Notes on the flags:
   The integration contract suggests starting at 1; with 1, one avatar generation blocks
   every other request, including a second device. Data safety does not depend on this
   value, because updates use conditional writes.
+- `--cpu-boost` gives the instance extra CPU while it starts, which shortens a cold
+  start. If your `gcloud` does not know the flag, leave it out; nothing depends on it.
 - The first source deploy asks to create an Artifact Registry repository. Answer yes.
 
 Then run Part 7.
@@ -356,7 +376,7 @@ gcloud run deploy "$SERVICE_NAME" \
   --allow-unauthenticated \
   --set-secrets "GEMINI_API_KEY=homesteps-gemini-key:latest,DEMO_ACCESS_CODE=homesteps-demo-code:latest" \
   --set-env-vars "DEMO_MODE=0,STORAGE_BACKEND=gcs,GCS_BUCKET=$BUCKET,GCS_PREFIX=homesteps-demo,TEXT_MODEL=$TEXT_MODEL,IMAGE_MODEL=$IMAGE_MODEL,TTS_MODEL=$TTS_MODEL" \
-  --timeout 300 --memory 1Gi --max-instances 1 --concurrency 10
+  --timeout 300 --memory 1Gi --max-instances 1 --concurrency 10 --cpu-boost
 ```
 
 Do not run it with the placeholder model values. Then repeat Part 7; line 1 should now
@@ -372,7 +392,10 @@ curl -s -D - -o /dev/null -b "$J" -F zone="School bag area" -F "photos=@desk.jpg
 logs.
 
 Optional for judging: add `--min-instances 1` to avoid a cold start on the first click.
-It bills for an idle instance, so remove it afterwards.
+It bills for an idle instance, so remove it afterwards. Without it, a new instance
+prepares its storage and AI connections in the background as it starts; if that fails
+the log shows `Warm-up skipped`, which is harmless (the first request does the same
+work and reports any real problem).
 
 ## 9. Final acceptance check
 
@@ -442,6 +465,11 @@ gcloud storage ls "gs://$BUCKET/homesteps-demo/"
 gcloud storage rm -r "gs://$BUCKET/homesteps-demo/"
 ```
 
+Then deploy a new revision (repeat the Part 8 command). A running instance keeps
+published lessons, guides and recently served media in memory, so without a restart it
+can go on showing deleted items for a few minutes. The same applies if you edit or
+delete objects in the bucket by hand.
+
 ## 11. Troubleshooting
 
 | Symptom | Likely cause | Fix |
@@ -462,6 +490,9 @@ gcloud storage rm -r "gs://$BUCKET/homesteps-demo/"
 | Sample lesson missing in sample mode | `static/fixtures/sample.json` is not in the build | Deploy the merged branch that contains `static/` |
 | Old sample records appear in the live app | Live and smoke deploys shared one `GCS_PREFIX` | Use separate prefixes, or remove the sample objects |
 | Requests feel stuck during generation | `--concurrency 1` | Redeploy with `--concurrency 10` |
+| Detection or drafting fails right after setting `TEXT_THINKING_*` | The model does not accept that setting or value | Remove it: `gcloud run services update ... --remove-env-vars TEXT_THINKING_BUDGET,TEXT_THINKING_LEVEL` |
+| Deleted items still appear after clearing the bucket | The running instance still has them in memory | Deploy a new revision |
+| `/static/...` returns 404 for every file | `static/` is not in the build | Deploy the merged branch that contains `static/` |
 | Data seems lost after a redeploy | `GCS_PREFIX` or `GCS_BUCKET` differs from the previous deploy | Redeploy with the same values; the objects are still in the bucket |
 
 ## 12. Clean up after the event
@@ -492,10 +523,14 @@ repository that the source deploy created if you no longer need it.
 | `TTS_VOICE` | `Kore` | env | Prebuilt voice name |
 | `AI_TIMEOUT_SECONDS` | `90` | env | Timeout for one AI request |
 | `MAX_PAID_CALLS` | `300` | env | Ceiling on AI calls per running instance |
+| `TEXT_THINKING_BUDGET` | blank | optional env | Reasoning token budget for text calls. Blank sends nothing |
+| `TEXT_THINKING_LEVEL` | blank | optional env | Reasoning level for text calls. Wins over the budget. Blank sends nothing |
 | `STORAGE_BACKEND` | `local` | env | `local` for development, `gcs` on Cloud Run |
 | `DATA_DIR` | `data` | not used | Local storage folder |
 | `GCS_BUCKET` | blank | env | Private bucket name |
 | `GCS_PREFIX` | `homesteps-demo` | env | Folder inside the bucket |
+| `MEDIA_CACHE_MB` | `48` | optional env | Memory for recently served photos and audio. `0` turns it off |
+| `HOMESTEPS_WARMUP` | `1` | optional env | Prepare storage and AI connections at start. Cloud Run only |
 | `DEMO_ACCESS_CODE` | blank | Secret Manager | Shared code for judges. Blank locally means no gate |
 | `DEMO_SIGNING_SECRET` | blank | optional secret | Separate cookie-signing key; derived from the code if blank |
 | `DEMO_SESSION_HOURS` | `12` | env | How long a browser stays unlocked |

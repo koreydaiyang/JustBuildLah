@@ -16,7 +16,9 @@ class ImageError(ValueError):
     """The upload is not an acceptable image (HTTP 422)."""
 
 
-def _open(data: bytes) -> Image.Image:
+def _open(data: bytes, max_edge: int) -> Image.Image:
+    """Check the container, then decode. The full decode is the proof that the bytes
+    really are an image; verify() adds the PNG checksum pass, which decoding skips."""
     settings = get_settings()
     if not data:
         raise ImageError("The file is empty.")
@@ -31,11 +33,15 @@ def _open(data: bytes) -> Image.Image:
             raise ImageError("The image is too small.")
         if width * height > settings.max_image_pixels:
             raise ImageError("The image has too many pixels. Use a smaller photo.")
-        probe.verify()
+        probe.verify()  # cheap: no pixels are decoded here
         image = Image.open(io.BytesIO(data))  # verify() leaves the first handle unusable
-        image.load()
+        if image.format == "JPEG":
+            # Let the JPEG decoder skip detail we are about to throw away: a 12 MP phone
+            # photo is decoded at half or a quarter scale, never below the target size.
+            image.draft("RGB", (max_edge, max_edge))
         if getattr(image, "is_animated", False):
             image.seek(0)
+        image.load()
         return image
     except ImageError:
         raise
@@ -66,20 +72,21 @@ def _flatten(image: Image.Image, max_edge: int) -> Image.Image:
 
 def sanitize_photo(data: bytes) -> tuple[bytes, str, str]:
     """Home photo -> clean JPEG. Returns (bytes, extension, mime)."""
-    canvas = _flatten(_open(data), get_settings().max_image_edge)
+    max_edge = get_settings().max_image_edge
+    canvas = _flatten(_open(data, max_edge), max_edge)
     out = io.BytesIO()
-    canvas.save(out, format="JPEG", quality=88, optimize=True)
+    canvas.save(out, format="JPEG", quality=88)
     return out.getvalue(), "jpg", "image/jpeg"
 
 
 def sanitize_drawing(data: bytes) -> tuple[bytes, str, str]:
     """Doodle -> clean PNG on white. Rejects a blank canvas before any model call."""
-    canvas = _flatten(_open(data), 1024)
+    canvas = _flatten(_open(data, 1024), 1024)
     low, high = canvas.convert("L").getextrema()
     if high - low < 8:
         raise ImageError("The drawing looks empty. Draw something first, or pick the sample guide.")
     out = io.BytesIO()
-    canvas.save(out, format="PNG", optimize=True)
+    canvas.save(out, format="PNG", compress_level=6)  # optimize=True costs several times more for a few percent
     return out.getvalue(), "png", "image/png"
 
 
@@ -100,5 +107,5 @@ def normalize_generated(data: bytes) -> bytes:
     clean = Image.new("RGBA", rgba.size, (0, 0, 0, 0))
     clean.paste(rgba)
     out = io.BytesIO()
-    clean.save(out, format="PNG", optimize=True)
+    clean.save(out, format="PNG", compress_level=6)
     return out.getvalue()
