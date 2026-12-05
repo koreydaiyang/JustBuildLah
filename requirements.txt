@@ -1,0 +1,13 @@
+# HomeSteps backend. Versions are the ones the test suite passed against on Python 3.12.
+# The only AI SDK is Google's official google-genai.
+fastapi==0.165.1
+uvicorn[standard]==0.55.0
+pydantic==2.14.4
+python-multipart==0.0.34
+python-dotenv==1.2.4
+pillow==13.0.0
+google-genai==3.7.0
+google-cloud-storage==3.17.3
+# Test-only, kept in the single requirements file the contract defines.
+pytest==9.2.0
+httpx==0.29.0

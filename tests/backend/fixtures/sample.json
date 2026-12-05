@@ -1,0 +1,24 @@
+{
+  "scan": {
+    "id": "scan_demo", "zone": "School bag area",
+    "photos": [{"id":"p1","url":"/static/fixtures/desk.svg","label":"Desk and school bag"}],
+    "objects": [
+      {"id":"o1","label":"blue school bag","photo_id":"p1","bbox":[0.08,0.15,0.32,0.65],"confirmed":true},
+      {"id":"o2","label":"yellow notebook","photo_id":"p1","bbox":[0.48,0.30,0.18,0.32],"confirmed":true},
+      {"id":"o3","label":"green water bottle","photo_id":"p1","bbox":[0.75,0.20,0.12,0.50],"confirmed":true}
+    ], "status":"confirmed", "created_at":"2026-12-05T00:00:00Z"
+  },
+  "lesson": {
+    "id":"lesson_demo", "scan_id":"scan_demo", "title":"Pack my school bag", "goal":"Pack a notebook and water bottle",
+    "settings":{"reading_level":"pre_reader","language":"en","sensory_mode":"calm","audio_enabled":true,"support_level":"full","interest":"dinosaurs"},
+    "status":"published", "created_at":"2026-12-05T00:00:00Z",
+    "steps":[
+      {"id":"s1","title":"Open the bag","instruction":"Open your blue bag.","narration":"Open your blue bag.","hint":"Look at the blue bag on the desk.","completion_criteria":"The bag is open.","object_ids":["o1"],"photo_id":"p1","photo_url":"/static/fixtures/desk.svg","adult_required":false},
+      {"id":"s2","title":"Pack notebook","instruction":"Put your notebook in the bag.","narration":"Put your yellow notebook in the bag.","hint":"Look at the yellow notebook.","completion_criteria":"The notebook is inside the bag.","object_ids":["o2","o1"],"photo_id":"p1","photo_url":"/static/fixtures/desk.svg","adult_required":false},
+      {"id":"s3","title":"Pack bottle","instruction":"Put your bottle in the bag.","narration":"Put your green water bottle in the bag.","hint":"Look at the green bottle.","completion_criteria":"The closed water bottle is in the bag.","object_ids":["o3","o1"],"photo_id":"p1","photo_url":"/static/fixtures/desk.svg","adult_required":false}
+    ]
+  },
+  "character": {
+    "id":"char_demo", "name":"Pip", "species":"green dinosaur", "visual_description":"small green dinosaur with a rounded head and orange spots", "personality":"calm and patient", "catchphrase":"One step at a time.", "voice_name":"Kore", "doodle_url":"/static/fixtures/doodle.svg", "avatar_url":"/static/fixtures/avatar.svg", "expressions":{"happy":null,"thinking":null,"pointing":null,"calm":null}, "loops":{"wave":null,"talk":null,"celebrate":null}, "asset_status":"demo", "created_at":"2026-12-05T00:00:00Z"
+  }
+}
