@@ -18,6 +18,7 @@ import {
 import { openFilm } from '../film.js';
 import { locateAdded } from '../locate.js';
 import { TOUR_GOAL, lessonKindFor, tourNotice } from '../adult.js';
+import { aimField, missingPanel, takeAim } from '../aim.js';
 
 const GOAL_PRESETS = [
   'Pack my school bag',
@@ -665,6 +666,7 @@ export function mountParentSkill(root, ctx) {
   };
   let busy = false;
   let errMsg = '';
+  let missing = null; // things the aim is about that the photos do not show (from the server)
 
   const load = async () => {
     if (!scanId) {
@@ -696,6 +698,7 @@ export function mountParentSkill(root, ctx) {
       kind = await lessonKindFor(ctx, scan.id);
       if (disposed) return;
       if (kind === 'tour') goal = TOUR_GOAL;
+      else goal = takeAim() || goal; // what the grown-up had written before uploading again
       render();
     } catch (err) {
       if (disposed) return;
@@ -713,6 +716,7 @@ export function mountParentSkill(root, ctx) {
     }
     busy = true;
     errMsg = '';
+    missing = null;
     render();
     try {
       const lesson = await ctx.api('/api/lessons', {
@@ -734,6 +738,7 @@ export function mountParentSkill(root, ctx) {
       if (disposed) return;
       busy = false;
       errMsg = err.detail || 'Could not draft lesson. Please adjust the goal or retry.';
+      missing = err.raw && Array.isArray(err.raw.missing) && err.raw.missing.length ? err.raw.missing : null;
       render();
     }
   };
@@ -749,29 +754,14 @@ export function mountParentSkill(root, ctx) {
         el('h1', { style: { marginTop: 'var(--space-2)' } }, 'What will you practise?'),
       ),
       kind === 'tour' ? tourNotice() : null,
-      el('div', { className: 'field' },
-        el('label', { for: 'hs-goal-input' }, 'Daily-living goal'),
-        el('input', {
-          id: 'hs-goal-input',
-          className: 'input input-light',
-          type: 'text',
-          value: goal,
-          disabled: busy,
-          style: { fontSize: '18px', minHeight: '52px', fontWeight: '600' },
-          onInput: (e) => { goal = e.target.value; },
-        }),
-        el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)', marginTop: 'var(--space-3)' } },
-          GOAL_PRESETS.map((preset) =>
-            el('button', {
-              className: 'btn btn-secondary btn-body',
-              type: 'button',
-              disabled: busy,
-              style: { fontSize: '13px' },
-              onClick: () => { goal = preset; errMsg = ''; render(); },
-            }, preset),
-          ),
-        ),
-      ),
+      aimField({
+        value: goal,
+        disabled: busy,
+        presets: GOAL_PRESETS,
+        fixed: kind === 'tour',
+        onInput: (text) => { goal = text; },
+        onPick: (text) => { goal = text; errMsg = ''; missing = null; render(); },
+      }),
       el('div', { className: 'hs-settings-grid' },
         SETTING_GROUPS.map((group) =>
           el('div', { className: 'field' },
@@ -827,7 +817,7 @@ export function mountParentSkill(root, ctx) {
           'No heat, knives or sharp tools, electrical items, medication, chemicals or unsupervised travel. Every step is yours to review before your child sees it.',
         ),
       ),
-      errMsg ? errorState(errMsg) : null,
+      missing ? missingPanel({ missing, aim: goal, scanId: scan.id, go: ctx.go }) : errMsg ? errorState(errMsg) : null,
       el('button', {
         className: 'btn btn-primary btn-lg',
         type: 'button',

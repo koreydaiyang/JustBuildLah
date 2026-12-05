@@ -30,6 +30,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.admin.routes import router as admin_router
 from app.child.routes import router as child_router
 from app.config import get_settings
+from app.parent import service as parent_service
 from app.parent.routes import router as parent_router
 from app.shared import ai, images, seed, store
 from app.shared.models import UnlockBody
@@ -43,7 +44,7 @@ UNLOCK_WINDOW_SECONDS = 300
 UNLOCK_MAX_PER_CLIENT = 8
 UNLOCK_MAX_TOTAL = 60
 READ_ONLY = (
-    "This deployment is read-only. It needs DEMO_ACCESS_CODE and STORAGE_BACKEND=gcs "
+    "This deployment is read-only. It needs STORAGE_BACKEND=gcs and a bucket "
     "before it accepts uploads, practice sessions or Google AI calls."
 )
 
@@ -195,7 +196,14 @@ async def _lifespan(_app: FastAPI):
         "set" if settings.tts_model else "unset",
     )
     if settings.gate_mode == "readonly":
-        log.warning("Read-only deployment: set DEMO_ACCESS_CODE and STORAGE_BACKEND=gcs to enable the full app.")
+        log.warning("Read-only deployment: set STORAGE_BACKEND=gcs and GCS_BUCKET to enable the full app.")
+    if settings.seed_demo and settings.gate_mode != "readonly":
+        try:
+            created = seed.seed_demo()
+            if created:
+                log.info("Bundled demo put in place: %d records", len(created))
+        except Exception:  # the app is still usable without its demo material
+            log.exception("Could not put the bundled demo in place")
     if settings.demo_mode:
         try:
             created = seed.seed_fixture()
@@ -232,8 +240,8 @@ def create_app() -> FastAPI:
             if mode == "code" and not _token_valid(request.cookies.get(COOKIE)):
                 return _json(401, "Enter the demo access code to continue.")
             if mode == "readonly":
-                # Deployed without DEMO_ACCESS_CODE or without GCS: never expose paid, upload
-                # or stored-media routes, and never write to container disk.
+                # Deployed without durable storage: never expose paid, upload or
+                # stored-media routes, and never write to container disk.
                 readable = is_api and method in SAFE_METHODS and settings.demo_mode
                 if not readable:
                     return _json(403, READ_ONLY)
@@ -267,6 +275,11 @@ def create_app() -> FastAPI:
     @app.exception_handler(images.ImageError)
     async def _image(_request: Request, exc: images.ImageError):
         return _json(422, str(exc))
+
+    @app.exception_handler(parent_service.MaterialsMissing)
+    async def _materials(_request: Request, exc: parent_service.MaterialsMissing):
+        # Still {"detail": "..."}; `missing` is extra, for a page that wants to ask for new photos.
+        return JSONResponse(status_code=422, content={"detail": str(exc), "missing": exc.missing})
 
     @app.exception_handler(store.NotFound)
     async def _not_found(_request: Request, exc: store.NotFound):
@@ -304,7 +317,7 @@ def create_app() -> FastAPI:
     def unlock(body: UnlockBody, request: Request, response: Response) -> dict:
         settings = get_settings()
         if settings.gate_mode == "open":
-            return {"ok": True}  # local development without a code: nothing to unlock
+            return {"ok": True}  # no access code is set: nothing to unlock
         if settings.gate_mode == "readonly":
             raise HTTPException(status_code=403, detail=READ_ONLY)
         client = request.client.host if request.client else "unknown"

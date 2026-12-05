@@ -26,7 +26,7 @@ def _doodle(client, data=None):
 
 
 def test_admin_is_locked_until_the_six_digit_passcode_is_entered(client):
-    assert client.get("/api/admin/status").json() == {"unlocked": False, "default_passcode": None}
+    assert client.get("/api/admin/status").json() == {"unlocked": False, "default_passcode": None, "alerts": None}
     for method, path in (
         ("GET", "/api/admin/characters"), ("GET", "/api/admin/requests"), ("GET", "/api/admin/settings"),
         ("PATCH", "/api/admin/settings"), ("POST", "/api/admin/passcode"),
@@ -41,7 +41,7 @@ def test_admin_is_locked_until_the_six_digit_passcode_is_entered(client):
     assert client.get("/api/admin/status").json()["unlocked"] is False
 
     opened = client.post("/api/admin/unlock", json={"passcode": " 000000 "})
-    assert opened.status_code == 200 and opened.json() == {"unlocked": True, "default_passcode": True}
+    assert opened.status_code == 200 and opened.json() == {"unlocked": True, "default_passcode": True, "alerts": 0}
     cookie = opened.headers["set-cookie"].lower()
     assert "hs_admin=" in cookie and "httponly" in cookie and "samesite=lax" in cookie
     assert ADMIN_PASSCODE not in cookie
@@ -74,7 +74,7 @@ def test_passcode_can_be_changed_and_is_never_stored_in_the_clear(make_client, t
     for bad in ("12345", "1234567", "12345a", ""):
         assert client.post("/api/admin/passcode", json={"current": ADMIN_PASSCODE, "new": bad}).status_code == 422, bad
     assert client.post("/api/admin/passcode", json={"current": ADMIN_PASSCODE, "new": "246810"}).json() == {"ok": True}
-    assert client.get("/api/admin/status").json() == {"unlocked": True, "default_passcode": False}  # still inside
+    assert client.get("/api/admin/status").json() == {"unlocked": True, "default_passcode": False, "alerts": 0}  # still inside
 
     stored = b"".join(path.read_bytes() for path in (tmp_path / "data").rglob("*") if path.is_file() and "admin" in str(path))
     assert stored and b"246810" not in stored and b"000000" not in stored
@@ -94,11 +94,11 @@ def test_guessing_the_passcode_is_slowed_down(client):
 
 
 def test_the_adult_setting_for_talk_is_public_to_read_and_admin_to_change(client):
-    assert client.get("/api/app/settings").json() == {"talk_enabled": True}
+    assert client.get("/api/app/settings").json() == {"talk_enabled": True, "attention": False}
     assert client.patch("/api/admin/settings", json={"talk_enabled": False}).status_code == 403
     unlock_admin(client)
     assert client.patch("/api/admin/settings", json={"talk_enabled": False}).json() == {"talk_enabled": False}
-    assert client.get("/api/app/settings").json() == {"talk_enabled": False}
+    assert client.get("/api/app/settings").json() == {"talk_enabled": False, "attention": False}
     assert client.patch("/api/admin/settings", json={"talk_enabled": False, "other": 1}).status_code == 422
 
 

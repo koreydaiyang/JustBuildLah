@@ -45,15 +45,24 @@ only `app/`, `static/` and `requirements.txt`. The step-by-step cloud guide is
 | Variable | Source | Notes |
 |---|---|---|
 | `GEMINI_API_KEY` | Secret Manager | never in env files, URLs or logs |
-| `DEMO_ACCESS_CODE` | Secret Manager | required, or the service is read-only |
 | `DEMO_MODE` | env | `1` sample, `0` live |
 | `TEXT_MODEL`, `IMAGE_MODEL`, `TTS_MODEL` | env | verified AI Studio IDs |
 | `STORAGE_BACKEND=gcs`, `GCS_BUCKET`, `GCS_PREFIX` | env | required, or the service is read-only |
 
 The runtime service account needs object read/write on the bucket (ADC, no key file).
-A deployed service missing the code or GCS refuses every write and paid call with 403
-and writes nothing to container disk; `/healthz`, `/` and the sample GETs still work,
-which is enough for the early smoke deploy.
+A deployed service without GCS refuses every write and paid call with 403 and writes
+nothing to container disk; `/healthz`, `/` and the sample GETs still work, which is
+enough for the early smoke deploy.
+
+There is no access code: the app is open to anyone with the address (startup logs
+`gate=open`). `DEMO_ACCESS_CODE` still works if someone sets it on purpose, and is
+otherwise left unset. What limits spend on an open service is `MAX_PAID_CALLS` (default
+300 Google AI calls per running instance) together with `--max-instances 1`.
+
+On its first start against an empty store the service copies `app/demo/` into it (a
+guide, a kitchen photo scanned twice, two published lessons and their film audio), so a
+visitor never meets an empty app. One marker record (`admin/demo-seed-v1`) makes every
+later start a single read. `SEED_DEMO=0` turns this off; see `app/demo/README.md`.
 
 ## How it stays fast
 
@@ -189,3 +198,48 @@ materials in `Design/demomaterials/`.
 Browser side, all new files: `static/adult.js` (dropdown, passcode screen, review inbox,
 both settings pages), `static/talk.js`, `static/ask.js`, `static/extra-api.js` (the same
 endpoints emulated for `?mock=1`, without any AI).
+
+## The adult's aim, missing photos and worrying words (additive to contract v2.0)
+
+Tried live against Google AI on 5 Dec 2026 with `Design/demomaterials/singapore-kitchen.jpg`.
+
+- **The goal is the adult's own words.** `LessonCreate.goal` is now what the adult wants
+  their child to learn, up to 300 characters, and the draft is made from exactly that.
+  `Lesson.kind` (`"skill" | "tour" | "safety"`, default `"skill"`) is new in responses.
+- **Keep-safe lessons.** A goal that names an excluded thing (stove, kettle, knife) is no
+  longer always refused. If it keeps the child away from the thing ("should not touch
+  the stove") it becomes a `"safety"` lesson: the child finds the thing in the photo and
+  hears the rule, on the screen, never at the real thing. If it would have the child use
+  it ("cook an egg on the stove") it is refused as before, without a model call when the
+  wording is plain and by the model's own `approach` otherwise. In a safety lesson every
+  sentence that names such a thing must only point it out, say where it is, or keep the
+  child away from it (`safety.keep_away_problem`); the same check runs on the adult's
+  edits and at publish. A draft that fails it twice is replaced by fixed sentences
+  ("Find the stove." "Do not touch the stove." "Stay away from the stove."), which is
+  also what sample mode produces. Skill and tour lessons are screened exactly as before.
+- **Photos that do not show it.** When nothing confirmed in the scan is what the goal is
+  about, `POST /api/lessons` answers 422 with the usual `detail` plus
+  `"missing": ["stove"]`. For a keep-safe goal with no such thing in the scan this is
+  known without a model call; otherwise the model reports `missing_things`, which is
+  believed only when it also says it cannot draft, and never for a thing the adult has
+  confirmed. The plan page then offers "Upload photos again" and "It is in a photo: mark
+  it myself", and keeps what the adult wrote.
+- **Worrying words.** Before anything else, a child's typed words are matched against a
+  short list of plain phrases in English and Chinese (`safety.concern`): hurting
+  themselves, hurting someone, being hurt by someone, being in danger. The talk model is
+  asked the same question about what it heard (`TalkTurn.concern`). On a match the child
+  gets one fixed sentence ("Thank you for telling me. This is important. Please tell a
+  grown-up you trust now."), never the model's wording, and an `Alert` is stored with
+  their words. `GET /api/app/settings` then says `attention: true` (only that), so the
+  child-side menu shows a dot; `GET /api/admin/status` and `/unlock` carry `alerts: n`,
+  and the adult is taken to Reviews. `GET /api/admin/alerts` lists them;
+  `POST /api/admin/alerts/{id}/seen` marks one read and erases the words. At most 30
+  unread alerts are kept. This works in sample mode and when Google AI is unreachable
+  (typed words only). It is a keyword and model screen, not an assessment, and the app
+  cannot notify anyone outside itself.
+- **Talking inside a keep-safe lesson.** The guide may repeat that lesson's rule and
+  point at the thing it names; anything about how the thing works is still answered with
+  "A grown-up can help with that."
+
+Browser side: `static/aim.js` (the aim field and the missing-photos panel) and additions
+to `static/adult.js` (alert cards in Reviews, the dot in the child menu).

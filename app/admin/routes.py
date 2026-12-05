@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from app.admin import service
+from app.admin import alerts, service
 from app.child import requests as child_requests
 from app.child import service as child
 from app.shared.models import (
     AdminRequest,
     AdminStatus,
+    Alert,
     AppSettings,
     ApproveBody,
     Character,
@@ -28,7 +29,9 @@ def _is_https(request: Request) -> bool:
 @router.get("/status", response_model=AdminStatus)
 def status(request: Request) -> AdminStatus:
     unlocked = service.is_unlocked(request)
-    return AdminStatus(unlocked=unlocked, default_passcode=service.uses_default_passcode() if unlocked else None)
+    if not unlocked:
+        return AdminStatus(unlocked=False)
+    return AdminStatus(unlocked=True, default_passcode=service.uses_default_passcode(), alerts=alerts.unread())
 
 
 @router.post("/unlock", response_model=AdminStatus)
@@ -43,7 +46,7 @@ def unlock(body: PasscodeBody, request: Request, response: Response) -> AdminSta
         secure=_is_https(request),
         path="/",
     )
-    return AdminStatus(unlocked=True, default_passcode=service.uses_default_passcode())
+    return AdminStatus(unlocked=True, default_passcode=service.uses_default_passcode(), alerts=alerts.unread())
 
 
 @router.post("/lock", response_model=AdminStatus)
@@ -81,6 +84,16 @@ def approve_character(character_id: str, body: ApproveBody) -> Character:
 @router.post("/characters/{character_id}/decline", response_model=Character, dependencies=inside)
 def decline_character(character_id: str) -> Character:
     return child.review_character(character_id, "declined")
+
+
+@router.get("/alerts", response_model=list[Alert], dependencies=inside)
+def list_alerts() -> list[Alert]:
+    return alerts.list_alerts()
+
+
+@router.post("/alerts/{alert_id}/seen", response_model=Alert, dependencies=inside)
+def alert_seen(alert_id: str) -> Alert:
+    return alerts.mark_seen(alert_id)
 
 
 @router.get("/requests", response_model=list[AdminRequest], dependencies=inside)

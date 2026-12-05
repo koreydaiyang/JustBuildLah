@@ -31,6 +31,7 @@ BASE_ENV = {
     "GCS_BUCKET": "",
     "GCS_PREFIX": "homesteps-demo",
     "DEMO_ACCESS_CODE": "",
+    "SEED_DEMO": "0",
     "DEMO_SIGNING_SECRET": "",
     "DEMO_SESSION_HOURS": "12",
     "K_SERVICE": "",

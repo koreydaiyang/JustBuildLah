@@ -42,12 +42,13 @@ async function mock(ctx, path, options) {
   const guides = async () => (await ctx.api('/api/characters')).map((c) => ({ motion: 'still', ...c, review: db.reviews[c.id] || c.review || 'approved' }));
   let m;
 
-  if (path === '/api/app/settings') return { talk_enabled: db.talk_enabled };
-  if (path === '/api/admin/status') return { unlocked: db.unlocked, default_passcode: db.unlocked ? db.passcode === DEFAULT_PASSCODE : null };
+  if (path === '/api/app/settings') return { talk_enabled: db.talk_enabled, attention: false };
+  if (path === '/api/admin/status') return { unlocked: db.unlocked, default_passcode: db.unlocked ? db.passcode === DEFAULT_PASSCODE : null, alerts: db.unlocked ? 0 : null };
+  if (path === '/api/admin/alerts') { inside(); return []; } // the mock never judges what a child says
   if (path === '/api/admin/unlock') {
     if (String(body.passcode).trim() !== db.passcode) throw new ApiError(401, 'That passcode is not right.');
     db.unlocked = true; save(db);
-    return { unlocked: true, default_passcode: db.passcode === DEFAULT_PASSCODE };
+    return { unlocked: true, default_passcode: db.passcode === DEFAULT_PASSCODE, alerts: 0 };
   }
   if (path === '/api/admin/lock') { db.unlocked = false; save(db); return { unlocked: false, default_passcode: null }; }
   if (path === '/api/admin/passcode') {

@@ -37,7 +37,7 @@ from typing import Callable, Iterable, Iterator, TypeVar
 
 from app.config import get_settings
 
-RECORD_KINDS = ("scans", "lessons", "characters", "sessions", "jobs", "requests", "admin")
+RECORD_KINDS = ("scans", "lessons", "characters", "sessions", "jobs", "requests", "admin", "alerts")
 
 CONTENT_TYPES = {
     "jpg": "image/jpeg",

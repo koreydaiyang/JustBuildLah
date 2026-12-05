@@ -36,7 +36,9 @@ def _lessons_by_scan() -> dict[str, list[Lesson]]:
 
 
 def _view(record: dict, scan: Scan | None, lessons: list[Lesson], *, admin: bool) -> ChildRequest | AdminRequest:
-    published = next((lesson for lesson in lessons if lesson.status == "published"), None)
+    live = [lesson for lesson in lessons if lesson.status == "published"]
+    # The introduction is what the child asked for; any other lesson made from the same photo comes second.
+    published = next((lesson for lesson in live if lesson.kind == "tour"), live[0] if live else None)
     draft = next((lesson for lesson in lessons if lesson.status == "draft"), None)
     status = "approved" if published else record.get("status", "pending")
     base = dict(

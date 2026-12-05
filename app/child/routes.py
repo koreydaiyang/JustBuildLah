@@ -9,7 +9,7 @@ from app.admin import service as admin
 from app.child import film, requests, service, talk
 from app.shared import images
 from app.shared.models import (
-    AppSettings,
+    ChildAppSettings,
     Character,
     ChildRequest,
     Film,
@@ -71,9 +71,9 @@ def narration(body: NarrationRequest) -> NarrationResponse:
     return service.narrate(body)
 
 
-@router.get("/app/settings", response_model=AppSettings)
-def app_settings() -> AppSettings:
-    return admin.app_settings()
+@router.get("/app/settings", response_model=ChildAppSettings)
+def app_settings() -> ChildAppSettings:
+    return admin.child_settings()
 
 
 @router.post("/talk", response_model=TalkResponse)

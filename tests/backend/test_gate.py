@@ -113,7 +113,7 @@ def test_local_dev_without_a_code_has_no_gate(client):
     assert client.post("/api/demo/unlock", json={"code": "anything"}).json() == {"ok": True}
 
 
-def test_deployed_without_a_code_is_forced_read_only(make_client):
+def test_deployed_without_durable_storage_is_forced_read_only(make_client):
     client = make_client(K_SERVICE="homesteps", DEMO_MODE="1")
     assert client.get("/healthz").status_code == 200
     assert client.get("/api/lessons/lesson_demo").status_code == 200  # the sample fixture can be read
@@ -145,7 +145,17 @@ def test_deployed_with_a_code_but_no_durable_storage_never_writes_to_container_d
     assert not (tmp_path / "data").exists()  # DATA_DIR is ignored; only scratch space holds the sample
 
 
-def test_deployed_with_code_and_gcs_uses_the_normal_gate(make_client):
+def test_deployed_with_gcs_and_no_code_is_open_to_everyone(make_client):
+    """The public demo: no access code, so the app and its bundled demo are simply there."""
+    client = make_client(K_SERVICE="homesteps", STORAGE_BACKEND="gcs", GCS_BUCKET="b")
+    from app.config import get_settings
+
+    assert get_settings().gate_mode == "open"
+    assert client.get("/api/health").status_code == 200
+    assert client.post("/api/demo/unlock", json={"code": "anything"}).json() == {"ok": True}
+
+
+def test_an_access_code_is_still_honoured_when_one_is_set_on_purpose(make_client):
     client = make_client(K_SERVICE="homesteps", DEMO_ACCESS_CODE=CODE, STORAGE_BACKEND="gcs", GCS_BUCKET="b")
     assert client.get("/api/lessons").status_code == 401
     assert client.post("/api/demo/unlock", json={"code": CODE}).status_code == 200

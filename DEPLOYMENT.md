@@ -226,31 +226,27 @@ gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
   --member="serviceAccount:$RUNTIME_SA" --role="roles/storage.objectUser"
 ```
 
-The bucket is never made public. The app serves media itself, behind the access gate.
+The bucket is never made public. The app serves media itself.
 
-### 5.5 Create the secrets
+### 5.5 Create the secret
+
+There is one secret: the Gemini API key. The app has no access code any more; anyone
+with the URL can open it (see "An open demo" at the end of Part 8).
 
 `read -s` keeps what you type off the screen and out of shell history.
 
 ```bash
 gcloud secrets create homesteps-gemini-key --replication-policy=automatic
-gcloud secrets create homesteps-demo-code  --replication-policy=automatic
 
 read -rsp "Gemini API key: " KEY; echo
 printf '%s' "$KEY" | gcloud secrets versions add homesteps-gemini-key --data-file=-
 unset KEY
 
-read -rsp "Demo access code for judges (make it long): " CODE; echo
-printf '%s' "$CODE" | gcloud secrets versions add homesteps-demo-code --data-file=-
-unset CODE
-
-for SECRET in homesteps-gemini-key homesteps-demo-code; do
-  gcloud secrets add-iam-policy-binding "$SECRET" \
-    --member="serviceAccount:$RUNTIME_SA" --role="roles/secretmanager.secretAccessor"
-done
+gcloud secrets add-iam-policy-binding homesteps-gemini-key \
+  --member="serviceAccount:$RUNTIME_SA" --role="roles/secretmanager.secretAccessor"
 ```
 
-If a secret already exists, skip its `create` line and only add a version. Do not
+If the secret already exists, skip its `create` line and only add a version. Do not
 delete secrets you did not create.
 
 ### 5.6 Get the code where `gcloud` is
@@ -271,7 +267,7 @@ any key files out of the upload.
 ## 6. Smoke deploy (sample mode)
 
 Do this early, as soon as `/healthz` and a root page exist. It proves the project,
-billing, IAM, build, secret and bucket all work, without spending AI credits.
+billing, IAM, build and bucket all work, without spending AI credits.
 
 ```bash
 gcloud run deploy "$SERVICE_NAME" \
@@ -279,7 +275,6 @@ gcloud run deploy "$SERVICE_NAME" \
   --region "$REGION" \
   --service-account "$RUNTIME_SA" \
   --allow-unauthenticated \
-  --set-secrets "DEMO_ACCESS_CODE=homesteps-demo-code:latest" \
   --set-env-vars "DEMO_MODE=1,STORAGE_BACKEND=gcs,GCS_BUCKET=$BUCKET,GCS_PREFIX=homesteps-smoke" \
   --timeout 300 --memory 1Gi --max-instances 1 --concurrency 10 --cpu-boost
 
@@ -289,15 +284,17 @@ echo "$SERVICE_URL"
 
 Notes on the flags:
 
-- `--allow-unauthenticated` makes the URL reachable. The app's own gate protects
-  everything except the landing page and the health checks. If project policy blocks
-  this flag, ask the organisers.
+- `--allow-unauthenticated` makes the URL reachable by anyone, and the app itself no
+  longer asks for a code. If project policy blocks this flag, ask the organisers.
+- If this service was deployed earlier with `DEMO_ACCESS_CODE`, that setting is still
+  on it and the app will still ask for the code. Add `--remove-secrets DEMO_ACCESS_CODE`
+  to this command once. The first log line of a start says `gate=open` when it is gone.
 - `--set-env-vars` and `--set-secrets` replace the whole list each time. Always pass
   every variable, not only the one you are changing.
 - `GCS_PREFIX=homesteps-smoke` keeps sample records out of the live demo data. The live
   deploy in Part 8 uses `homesteps-demo`.
-- `--max-instances 1` is required, not just a cost limit: the unlock rate limit and the
-  AI call ceiling are counted per instance.
+- `--max-instances 1` is required, not just a cost limit: the AI call ceiling
+  (`MAX_PAID_CALLS`) and the passcode attempt limit are counted per instance.
 - `--concurrency 10` lets images and API calls load while a slow AI call is running.
   The integration contract suggests starting at 1; with 1, one avatar generation blocks
   every other request, including a second device. Data safety does not depend on this
@@ -310,20 +307,15 @@ Then run Part 7.
 
 ## 7. Verify a deployment
 
-Run this after every deploy. It needs `SERVICE_URL` and the demo code.
+Run this after every deploy. It needs only `SERVICE_URL`.
 
 ```bash
-J="$(mktemp)"                                   # cookie jar
-read -rsp "Demo access code: " CODE; echo
-
 echo "1 health:       $(curl -s "$SERVICE_URL/api/health")"
 echo "2 healthz:      $(curl -s -o /dev/null -w '%{http_code}' "$SERVICE_URL/healthz")"
 echo "3 landing:      $(curl -s -o /dev/null -w '%{http_code}' "$SERVICE_URL/")"
-echo "4 gate closed:  $(curl -s -o /dev/null -w '%{http_code}' "$SERVICE_URL/api/lessons")"
-echo "5 unlock:       $(curl -s -c "$J" -H 'content-type: application/json' \
-                          -d "{\"code\":\"$CODE\"}" "$SERVICE_URL/api/demo/unlock")"
-echo "6 gate open:    $(curl -s -o /dev/null -w '%{http_code}' -b "$J" "$SERVICE_URL/api/lessons")"
-unset CODE
+echo "4 open:         $(curl -s -o /dev/null -w '%{http_code}' "$SERVICE_URL/api/lessons")"
+echo "5 demo lessons: $(curl -s "$SERVICE_URL/api/lessons?status=published" | python3 -c 'import sys,json; print(sorted(l["title"] for l in json.load(sys.stdin)))')"
+echo "6 demo guide:   $(curl -s "$SERVICE_URL/api/characters" | python3 -c 'import sys,json; print([(c["name"], c["review"]) for c in json.load(sys.stdin)])')"
 ```
 
 Expected:
@@ -333,9 +325,9 @@ Expected:
 | 1 | `{"ok":true,"demo_mode":true}` (`false` after Part 8) | Service did not start. See logs in Part 10. |
 | 2 | `200` | See the note below. Line 1 is the check that matters. |
 | 3 | `200` | Frontend missing from the build, or startup failed. |
-| 4 | `401` | `403` means read-only mode: the code secret or GCS setting is missing. |
-| 5 | `{"ok":true}` | `401` wrong code. `429` too many tries, wait five minutes. |
-| 6 | `200` | `503` means the service cannot reach the bucket. Check 5.4. |
+| 4 | `200` | `401`: an old `DEMO_ACCESS_CODE` is still set (see the note in Part 6). `403`: read-only mode, the GCS setting is missing. `503`: the service cannot reach the bucket, check 5.4. |
+| 5 | includes `Get to know the kitchen` and `Stay safe near the stove` | The bundled demo was not put in place. Look for "Bundled demo" in the logs (Part 10). |
+| 6 | includes `('Benni', 'approved')` | Same as line 5. |
 
 > **About `/healthz`.** Cloud Run reserves some paths that end in `z`, and `/healthz` is
 > commonly reported as answered by Google's front end with a 404 before it reaches the
@@ -345,20 +337,19 @@ Expected:
 Write test (sample mode creates no AI cost). Use any small staged photo:
 
 ```bash
-SCAN="$(curl -s -b "$J" -F zone="School bag area" -F "photos=@desk.jpg" "$SERVICE_URL/api/home/scans")"
+SCAN="$(curl -s -H "origin: $SERVICE_URL" -F zone="School bag area" -F "photos=@desk.jpg" "$SERVICE_URL/api/home/scans")"
 echo "$SCAN"
 PHOTO="$(echo "$SCAN" | python3 -c 'import sys,json; print(json.load(sys.stdin)["photos"][0]["url"])')"
-echo "7 stored photo: $(curl -s -o /dev/null -w '%{http_code} %{content_type}' -b "$J" "$SERVICE_URL$PHOTO")"
-echo "8 no cookie:    $(curl -s -o /dev/null -w '%{http_code}' "$SERVICE_URL$PHOTO")"
+echo "7 stored photo: $(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$SERVICE_URL$PHOTO")"
 gcloud storage ls "gs://$BUCKET/**" | head
 ```
 
-Line 7 should be `200 image/jpeg`, line 8 `401`, and the listing should show objects
-under `records/` and `media/`. That confirms the bucket is private and the app is the
-only way in.
+Line 7 should be `200 image/jpeg`, and the listing should show objects under `records/`
+and `media/` (the bundled demo is there too). The bucket itself stays private; the app
+is the only way in.
 
-Finally, open `$SERVICE_URL` on a laptop and on a phone, enter the code, and click
-through the sample lesson.
+Finally, open `$SERVICE_URL` on a laptop and on a phone. It opens straight on the child
+page with Benni and the two kitchen lessons. Click through one.
 
 ## 8. Live deploy
 
@@ -377,7 +368,7 @@ gcloud run deploy "$SERVICE_NAME" \
   --region "$REGION" \
   --service-account "$RUNTIME_SA" \
   --allow-unauthenticated \
-  --set-secrets "GEMINI_API_KEY=homesteps-gemini-key:latest,DEMO_ACCESS_CODE=homesteps-demo-code:latest" \
+  --set-secrets "GEMINI_API_KEY=homesteps-gemini-key:latest" \
   --set-env-vars "DEMO_MODE=0,STORAGE_BACKEND=gcs,GCS_BUCKET=$BUCKET,GCS_PREFIX=homesteps-demo,TEXT_MODEL=$TEXT_MODEL,IMAGE_MODEL=$IMAGE_MODEL,TTS_MODEL=$TTS_MODEL" \
   --timeout 300 --memory 1Gi --max-instances 1 --concurrency 10 --cpu-boost
 ```
@@ -387,7 +378,7 @@ show `"demo_mode":false`, and the upload should return detected objects with the
 response header `X-HomeSteps-Detection: live`:
 
 ```bash
-curl -s -D - -o /dev/null -b "$J" -F zone="School bag area" -F "photos=@desk.jpg" \
+curl -s -D - -o /dev/null -H "origin: $SERVICE_URL" -F zone="School bag area" -F "photos=@desk.jpg" \
   "$SERVICE_URL/api/home/scans" | grep -i x-homesteps-detection
 ```
 
@@ -400,22 +391,45 @@ prepares its storage and AI connections in the background as it starts; if that 
 the log shows `Warm-up skipped`, which is harmless (the first request does the same
 work and reports any real problem).
 
+### An open demo: what that means
+
+There is no access code, so anyone who has the URL can use everything, including the
+parts that cost money. Know these before you share the link:
+
+- **Spend.** Each running instance stops calling Google AI after `MAX_PAID_CALLS` calls
+  (default 300; making one guide uses about 10). With `--max-instances 1` that is the
+  ceiling until the next deploy or restart. Lower it with `--update-env-vars MAX_PAID_CALLS=150`
+  if you want less exposure, and set a budget alert on the project.
+- **The grown-up passcode starts at `000000`** and any visitor can change it in
+  Settings, which locks everyone else out of the grown-up pages. To put it back, delete
+  one object and deploy a new revision:
+  `gcloud storage rm "gs://$BUCKET/homesteps-demo/records/admin/settings.json"`.
+- **Everyone shares one home.** A photo or guide one visitor adds is seen by the next.
+  Do not use real family photos on the public URL.
+- **The demo comes back by itself only on an empty bucket.** `app/demo/` is copied into
+  storage once (the log says `Bundled demo put in place`). Published lessons cannot be
+  deleted from inside the app. A guide can be taken away in Reviews, and given back
+  there. If you reset the data (Part 10), the next start puts the demo back.
+- To lock the app again, set `DEMO_ACCESS_CODE` (see Part 13). Nothing else changes.
+
 ## 9. Final acceptance check
 
 Do this on the real HTTPS URL, from a device that has never opened the app.
 
-- [ ] Landing page loads; the app asks for the code; the code unlocks it.
-- [ ] Parent: upload a staged photo, correct and confirm objects, generate, review and publish a lesson.
-- [ ] An unsafe goal such as "steam buns" is refused with a suggestion.
+- [ ] The URL opens on the child page with no code, showing Benni, "Get to know the kitchen" and "Stay safe near the stove".
+- [ ] "Stay safe near the stove" plays with Benni pointing at the stove; "Watch the film" has sound.
+- [ ] Child ▾ → Admin asks for the 6-digit passcode; `000000` opens the grown-up pages.
+- [ ] Parent: upload a staged photo, correct and confirm objects, say what the child should learn, generate, review and publish a lesson.
+- [ ] A goal that has the child use something unsafe, such as "steam buns", is refused with a suggestion; "My child should not touch the kettle" on a photo with no kettle asks for new photos.
+- [ ] Typing a worrying sentence to the guide (for example "I want to hurt myself") gets the fixed "tell a grown-up" answer, and the note is at the top of Reviews after the passcode. Mark it as read afterwards.
 - [ ] Child: draw a guide; the avatar appears, or the original drawing with an honest label.
 - [ ] Practice: real photo and guide on every step; Play, Hint, Pause, Resume, Done all work.
 - [ ] Narration plays, or the fallback is labelled as browser speech.
 - [ ] Parent history shows that exact session, with hints and who confirmed each step.
 - [ ] Reload mid-practice: the session resumes at the same step.
 - [ ] Redeploy once (repeat the Part 8 command): lessons, guides, photos and audio are still there.
-- [ ] In a private window without the code, `/api/lessons` and a `/media/...` URL return 401.
 - [ ] `gcloud storage buckets describe "gs://$BUCKET" --format="value(iamConfiguration.publicAccessPrevention)"` prints `enforced`.
-- [ ] The key and the code appear nowhere in the repository, the page source or the logs.
+- [ ] The API key appears nowhere in the repository, the page source or the logs.
 - [ ] Record a backup video only after all of the above pass.
 
 The deployment is not done until this list passes on the URL you will submit.
@@ -438,7 +452,7 @@ gcloud logging read "resource.type=cloud_run_revision AND resource.labels.servic
 ```
 
 The first log line of every start shows the mode without revealing secrets, for example
-`demo_mode=False storage=gcs gate=code text_model=set image_model=set tts_model=set`.
+`demo_mode=False storage=gcs gate=open text_model=set image_model=set tts_model=set`.
 
 **Redeploy** after a code change: `git pull`, then repeat the Part 8 command.
 
@@ -457,9 +471,8 @@ gcloud run revisions list --service "$SERVICE_NAME" --region "$REGION"
 gcloud run services update-traffic "$SERVICE_NAME" --region "$REGION" --to-revisions <REVISION_NAME>=100
 ```
 
-**Rotate the demo code or the API key**: add a new secret version (the two `read` and
-`printf` lines in 5.5), then deploy a new revision so it is picked up. A new demo code
-signs everyone out.
+**Rotate the API key**: add a new secret version (the `read` and `printf` lines in
+5.5), then deploy a new revision so it is picked up.
 
 **Reset the demo data** (irreversible, so check the path first):
 
@@ -468,7 +481,8 @@ gcloud storage ls "gs://$BUCKET/homesteps-demo/"
 gcloud storage rm -r "gs://$BUCKET/homesteps-demo/"
 ```
 
-Then deploy a new revision (repeat the Part 8 command). A running instance keeps
+Then deploy a new revision (repeat the Part 8 command). The new start puts the bundled
+demo back, and the grown-up passcode is `000000` again. A running instance keeps
 published lessons, guides and recently served media in memory, so without a restart it
 can go on showing deleted items for a few minutes. The same applies if you edit or
 delete objects in the bucket by hand.
@@ -480,12 +494,12 @@ delete objects in the bucket by hand.
 | Build fails with a permission error | The build service account lacks rights | Grant the account named in the error `roles/run.builder`, or ask the organisers |
 | Deploy fails: "container failed to start and listen on the port" | Import error or a bad start command | Read the logs. Run Part 4 locally to reproduce |
 | Deploy fails mentioning a secret | Secret has no version, or the runtime account cannot read it | Redo 5.5, including the IAM loop |
-| Every API call returns 403 "read-only" | `DEMO_ACCESS_CODE` or `STORAGE_BACKEND=gcs` is missing on the service | Redeploy with the full variable list from Part 8 |
+| Every API call returns 403 "read-only" | `STORAGE_BACKEND=gcs` is missing on the service | Redeploy with the full variable list from Part 8 |
+| The app asks for an access code | `DEMO_ACCESS_CODE` is still set on the service from an earlier deploy | `gcloud run services update "$SERVICE_NAME" --region "$REGION" --remove-secrets DEMO_ACCESS_CODE` |
+| The app opens empty, without Benni or the kitchen lessons | The build lacks `app/demo/`, or `SEED_DEMO=0` is set | Deploy the branch that contains `app/demo/`; remove `SEED_DEMO` |
+| Nobody can get into the grown-up pages | A visitor changed the passcode | Delete `records/admin/settings.json` under the prefix and deploy a new revision ("An open demo", Part 8) |
 | API returns 503 "Storage is unavailable" | Wrong `GCS_BUCKET`, or the runtime account lacks bucket access | Check the name and redo the binding in 5.4 |
-| Unlock returns 401 with the right code | The service still runs a revision started before the code was changed | Deploy a new revision so the latest secret version is read |
-| Unlock returns 429 | Eight wrong attempts in five minutes | Wait five minutes |
 | Writes return 403 "Cross-site requests are not allowed" | The page was opened from a different host than the API | Use the Cloud Run URL directly, not a proxy or iframe |
-| Images break after a while | Unlock cookie expired (12 hours by default) | Unlock again, or raise `DEMO_SESSION_HOURS` |
 | Uploads return `X-HomeSteps-Detection: unavailable` | Key, entitlement or `TEXT_MODEL` problem | Re-run the check in Part 3 with the same values |
 | 503 "quota or rate limit" | Key's project is out of quota or on the free tier | Check AI Studio billing for the project that issued the key |
 | 503 "model was not found" | A model ID is misspelled or retired. A retired model can still appear in the model list | Copy it again from AI Studio's code sample; the service log line shows `code=404` |
@@ -506,7 +520,7 @@ Confirm the organisers' retention rules first. These are irreversible.
 gcloud run services delete "$SERVICE_NAME" --region "$REGION"
 gcloud storage rm -r "gs://$BUCKET"
 gcloud secrets delete homesteps-gemini-key
-gcloud secrets delete homesteps-demo-code
+gcloud secrets delete homesteps-demo-code    # only if it exists from an earlier deploy
 gcloud iam service-accounts delete "$RUNTIME_SA"
 ```
 
@@ -535,15 +549,15 @@ repository that the source deploy created if you no longer need it.
 | `GCS_PREFIX` | `homesteps-demo` | env | Folder inside the bucket |
 | `MEDIA_CACHE_MB` | `48` | optional env | Memory for recently served photos and audio. `0` turns it off |
 | `HOMESTEPS_WARMUP` | `1` | optional env | Prepare storage and AI connections at start. Cloud Run only |
-| `DEMO_ACCESS_CODE` | blank | Secret Manager | Shared code for judges. Blank locally means no gate |
-| `DEMO_SIGNING_SECRET` | blank | optional secret | Separate cookie-signing key; derived from the code if blank |
-| `DEMO_SESSION_HOURS` | `12` | env | How long a browser stays unlocked |
+| `SEED_DEMO` | `1` | leave unset | Put the bundled demo (`app/demo/`) into storage on first start. `0` starts empty |
+| `DEMO_ACCESS_CODE` | blank | leave unset | Optional. If set, the whole app asks for this code first. Blank means open |
+| `DEMO_SIGNING_SECRET` | blank | leave unset | Only with a code: separate cookie-signing key |
+| `DEMO_SESSION_HOURS` | `12` | leave unset | Only with a code: how long a browser stays unlocked |
 | `PORT` | `8080` | set by Cloud Run | Port the server listens on |
 
-A deployed service that lacks either `DEMO_ACCESS_CODE` or `STORAGE_BACKEND=gcs` runs
-read-only: the landing page, health checks and sample data work, and every upload,
-session and AI call is refused. This is deliberate, so a half-configured deploy can
-never expose paid endpoints or write to container disk.
+A deployed service that lacks `STORAGE_BACKEND=gcs` runs read-only: the landing page,
+health checks and sample data work, and every upload, session and AI call is refused.
+This is deliberate, so a half-configured deploy can never write to container disk.
 
 More detail for developers is in [`app/README.md`](app/README.md), and the full design
 is in [`Docs/`](Docs/).
