@@ -134,3 +134,58 @@ Google AI on 5 Dec 2026.
 The browser side is `static/guide.js` (the puppet and its place in the photo),
 `static/film.js` (the player) and `static/locate.js`; the practice and parent pages call
 them from a few marked lines.
+
+## Review, gestures, talk and child photos (additive to contract v2.0)
+
+Again nothing existing changed shape. Tried live against Google AI on 5 Dec 2026 with the
+materials in `Design/demomaterials/`.
+
+- **Adult passcode.** Six digits, `000000` until an adult changes it. Only a salted hash
+  is stored (record `admin/settings`). `POST /api/admin/unlock {passcode}` sets a signed,
+  http-only `hs_admin` cookie for two hours; a wrong passcode is 401, the seventh try in
+  a minute is 429. `GET /api/admin/status` → `{unlocked, default_passcode}`;
+  `POST /api/admin/lock`; `POST /api/admin/passcode {current, new}`;
+  `GET|PATCH /api/admin/settings {talk_enabled}`. `GET /api/app/settings` is the same
+  setting, readable by the child pages.
+- **What the passcode protects on the server:** approving or declining a guide, the
+  settings, and everything about a photo a child sent in (`/api/admin/*` is 403 without
+  the cookie). The existing parent routes (`/api/home/scans`, `/api/lessons`) are
+  unchanged and are gated in the UI only, so the teammate's pages and the contract keep
+  working as they were. It is a child lock for a shared tablet, not account security.
+- **Every guide is reviewed.** A new `Character` has `review: "pending"`. Until an adult
+  approves it, `GET /api/characters[/id]` gives the child only the name, their own
+  drawing and the status (no generated picture, voice or story), and starting a session,
+  a film, narration or talk with it is 409. `GET /api/admin/characters` shows everything;
+  `POST /api/admin/characters/{id}/approve {motion?}` and `.../decline` decide. The
+  bundled sample guide counts as approved. Lessons were already reviewed: nothing reaches
+  the child before `POST /api/lessons/{id}/publish`.
+- **Gesture pictures.** `Character.poses` holds up to seven cut-out pictures of the same
+  cartoon (`idle, wave, point_left, point_right, think, cheer, talk`), each
+  `{url, width, height, scale, foot_x}` so the browser can stack them at one size on one
+  spot and swap between them. They are generated in parallel from the approved-style
+  idle picture; one that fails is `null` and the browser falls back (a mirrored point, or
+  idle). `Character.motion` says which way the guide moves: `"poses"` (default when the
+  pictures exist), `"rig"` (the moving arms and legs from before, offered to the adult
+  only when all four limbs separated cleanly) or `"still"`.
+- **Talk.** `POST /api/talk` (multipart: `character_id`, optional `lesson_id`, `step_id`,
+  `text`, `history`, or a short WAV as `audio`) → `{heard, reply, gesture, target,
+  audio_url, source}`. One turn, not a live audio stream: the reply passes the same
+  safety screen as lesson steps before it is shown or spoken, and an unsafe one is
+  replaced with "A grown-up can help you with that." `target` is only ever a confirmed,
+  lesson-safe object on the lesson's photos. What the child says is not stored; the
+  spoken reply is cached under the guide like any other line. 403 when an adult has
+  turned talking off; sample mode answers with a fixed line and never claims to have
+  understood speech.
+- **A child's photo.** `POST /api/requests` (multipart `photo`, optional `note`) runs the
+  same scan as the parent flow and returns only `{id, photo_url, note, status}`: nothing
+  Google AI found goes back to the child. `GET /api/requests` lists the child's photos.
+  The adult sees them at `GET /api/admin/requests` with `scan_id`, `objects_found`,
+  `scan_status` and `draft_lesson_id`, confirms the objects in the normal scan page, and
+  drafts with `POST /api/lessons {scan_id, goal, kind: "tour"}`: one "find the …" step per
+  safe object, by Gemini with a template fallback. The request turns `approved` (and
+  carries `lesson_id`, `lesson_title`) when that lesson is published;
+  `POST /api/admin/requests/{id}/decline` drops it. At most 12 photos wait at once.
+
+Browser side, all new files: `static/adult.js` (dropdown, passcode screen, review inbox,
+both settings pages), `static/talk.js`, `static/ask.js`, `static/extra-api.js` (the same
+endpoints emulated for `?mock=1`, without any AI).
