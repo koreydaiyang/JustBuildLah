@@ -1,0 +1,24 @@
+# Keeps secrets, local data and non-runtime files out of `gcloud run deploy --source .`
+.git
+.gitignore
+.gcloudignore
+.env
+.env.*
+*.pem
+*.key
+*credentials*.json
+*service-account*.json
+*service_account*.json
+.venv/
+venv/
+data/
+tests/
+Docs/
+docs/
+Design/
+*.md
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+node_modules/

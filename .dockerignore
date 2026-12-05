@@ -1,0 +1,10 @@
+# Allowlist: ignore everything, then admit only what the service needs at runtime.
+*
+!requirements.txt
+!app
+!static
+**/__pycache__
+**/*.pyc
+**/.DS_Store
+**/.env
+**/.env.*

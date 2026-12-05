@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/organic-bda57ac7-0b6c-4898-ab14-3cca819fa065/styles.css">
+<script src="_ds/organic-bda57ac7-0b6c-4898-ab14-3cca819fa065/_ds_bundle.js"></script>
+<script src="./image-slot.js"></script>
+<title>HomeSteps</title>
+<style>
+body{margin:0;background:var(--color-bg)}
+a{color:var(--color-accent-700)}a:hover{color:var(--color-accent-800)}
+input[type=checkbox]{accent-color:var(--color-accent);width:20px;height:20px;margin:0;flex:none;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height:100vh;background:var(--color-bg);color:var(--color-text);font-family:var(--font-body)">
+
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-4);padding:var(--space-3) var(--space-6);max-width:1240px;margin:0 auto">
+  <div style="display:flex;align-items:center;gap:var(--space-2);margin-right:auto">
+    <div style="width:40px;height:40px;border-radius:50%;background:var(--color-accent);color:var(--color-bg);display:grid;place-items:center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+    </div>
+    <span style="font-family:var(--font-heading);font-size:22px">HomeSteps</span>
+  </div>
+  <nav style="display:flex;flex-wrap:wrap;gap:var(--space-1)">
+    <sc-for list="{{ navSteps }}" as="s" hint-placeholder-count="5">
+      <button class="btn" disabled="{{ s.disabled }}" onClick="{{ s.go }}" style="gap:8px;padding:6px 14px 6px 6px;font-family:var(--font-body);font-weight:600;background:{{ s.bg }};color:{{ s.fg }}">
+        <span style="width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:{{ s.dotBg }};color:{{ s.dotFg }}">{{ s.n }}</span>{{ s.label }}
+      </button>
+    </sc-for>
+  </nav>
+  <div class="seg" role="radiogroup" aria-label="Mode">
+    <label class="seg-opt" style="padding:9px 18px;font-weight:600"><input type="radio" name="mode" checked="{{ isParent }}" onChange="{{ toParent }}">Grown-up</label>
+    <label class="seg-opt" style="padding:9px 18px;font-weight:600"><input type="radio" name="mode" checked="{{ isChild }}" onChange="{{ toChild }}">Child</label>
+  </div>
+</header>
+
+<main style="max-width:1240px;margin:0 auto;padding:var(--space-4) var(--space-6) var(--space-8)">
+
+<!-- PARENT · SCAN -->
+<sc-if value="{{ show.scan }}" hint-placeholder-val="{{ true }}">
+<section data-screen-label="Parent · Scan" style="display:flex;flex-wrap:wrap;gap:var(--space-8);align-items:flex-start">
+  <div style="flex:1.7 1 480px;min-width:0;display:flex;flex-direction:column;gap:var(--space-3)">
+    <div style="position:relative;aspect-ratio:4/3;border-radius:var(--radius-lg);overflow:hidden;background:var(--color-surface)">
+      <image-slot id="desk-wide" shape="rect" placeholder="Drop a wide photo of one area — e.g. the school-bag desk"></image-slot>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2)">
+      <div style="aspect-ratio:1;border-radius:var(--radius-md);overflow:hidden;background:var(--color-surface)"><image-slot id="close-1" shape="rect" placeholder="Close-up 1"></image-slot></div>
+      <div style="aspect-ratio:1;border-radius:var(--radius-md);overflow:hidden;background:var(--color-surface)"><image-slot id="close-2" shape="rect" placeholder="Close-up 2"></image-slot></div>
+      <div style="aspect-ratio:1;border-radius:var(--radius-md);overflow:hidden;background:var(--color-surface)"><image-slot id="close-3" shape="rect" placeholder="Close-up 3"></image-slot></div>
+      <div style="aspect-ratio:1;border-radius:var(--radius-md);overflow:hidden;background:var(--color-surface)"><image-slot id="close-4" shape="rect" placeholder="Close-up 4"></image-slot></div>
+    </div>
+  </div>
+  <aside style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:var(--space-4);padding-top:var(--space-2)">
+    <div>
+      <div class="card-kicker" style="font-weight:700;color:var(--color-accent-700)">Step 1 · Scan</div>
+      <h1 style="margin-top:var(--space-2)">Photograph one area of your home</h1>
+      <p style="font-size:17px;text-wrap:pretty">One wide photo, plus up to four close-ups. HomeSteps will only list objects it can actually see — you confirm every one.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-4);border-radius:var(--radius-lg);background:var(--color-accent-2-100);color:var(--color-accent-2-900)">
+      <div style="display:flex;align-items:center;gap:var(--space-2);font-weight:700">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg>
+        Before you upload
+      </div>
+      <div style="font-size:14px;line-height:1.6">Objects only — no people, faces, private documents or screens. Bedrooms and bathrooms are best left out.</div>
+    </div>
+    <label style="display:flex;gap:var(--space-2);align-items:flex-start;font-size:14px;cursor:pointer">
+      <input type="checkbox" checked="{{ consent }}" onChange="{{ toggleConsent }}" style="margin-top:2px">
+      <span>I understand live scanning sends these photos to Google's Gemini API.</span>
+    </label>
+    <sc-if value="{{ busyScan }}" hint-placeholder-val="{{ false }}">
+      <button class="btn btn-primary" disabled="{{ true }}" style="align-self:flex-start;padding:14px 26px;font-size:17px">Looking for objects…</button>
+    </sc-if>
+    <sc-if value="{{ idleScan }}" hint-placeholder-val="{{ true }}">
+      <button class="btn btn-primary" disabled="{{ noConsent }}" onClick="{{ doScan }}" style="align-self:flex-start;padding:14px 26px;font-size:17px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg>
+        Find objects
+      </button>
+    </sc-if>
+  </aside>
+</section>
+</sc-if>
+
+<!-- PARENT · OBJECTS -->
+<sc-if value="{{ show.objects }}" hint-placeholder-val="{{ false }}">
+<section data-screen-label="Parent · Objects" style="display:flex;flex-wrap:wrap;gap:var(--space-8);align-items:flex-start">
+  <div style="flex:1.5 1 460px;min-width:0;position:relative;aspect-ratio:4/3;border-radius:var(--radius-lg);overflow:hidden;background:var(--color-surface)">
+    <image-slot id="desk-wide" shape="rect" placeholder="Wide photo"></image-slot>
+    <sc-for list="{{ objBoxes }}" as="b" hint-placeholder-count="0">
+      <div style="position:absolute;pointer-events:none;left:{{ b.l }};top:{{ b.t }};width:{{ b.w }};height:{{ b.h }};border-radius:var(--radius-md);border:{{ b.border }};background:{{ b.fill }}">
+        <span style="position:absolute;left:8px;top:-14px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:{{ b.chipBg }};color:{{ b.chipFg }}">{{ b.label }}</span>
+      </div>
+    </sc-for>
+  </div>
+  <aside style="flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:var(--space-4)">
+    <div>
+      <div class="card-kicker" style="font-weight:700;color:var(--color-accent-700)">Step 2 · Confirm objects</div>
+      <h2 style="margin-top:var(--space-2)">Is this what's on the desk?</h2>
+      <p style="font-size:15px;text-wrap:pretty">Untick anything wrong and rename items the way your child says them. Lessons can only use confirmed objects.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+      <sc-for list="{{ objRows }}" as="o" hint-placeholder-count="5">
+        <div style="display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-3);border-radius:var(--radius-lg);background:var(--color-surface)">
+          <input type="checkbox" checked="{{ o.checked }}" onChange="{{ o.toggle }}" aria-label="Confirm object">
+          <input class="input" value="{{ o.label }}" onChange="{{ o.rename }}" style="flex:1;min-width:0;background:var(--color-neutral-100);font-weight:600">
+          <span class="{{ o.tagClass }}" style="flex:none">{{ o.conf }}</span>
+        </div>
+      </sc-for>
+      <div style="display:flex;gap:var(--space-2);margin-top:var(--space-1)">
+        <input class="input" placeholder="Add an object you can see in the photo" value="{{ newObj }}" onChange="{{ setNewObj }}" style="flex:1;min-width:0">
+        <button class="btn btn-secondary" onClick="{{ addObj }}" disabled="{{ noNewObj }}">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>Add
+        </button>
+      </div>
+    </div>
+    <p class="text-muted" style="font-size:13px;margin:0">Only visible items are listed. Nothing inside cupboards or out of frame is guessed.</p>
+    <button class="btn btn-primary" onClick="{{ confirmObjs }}" disabled="{{ noneChecked }}" style="align-self:flex-start;padding:14px 26px;font-size:17px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+      Confirm {{ checkedCount }} objects
+    </button>
+  </aside>
+</section>
+</sc-if>
+
+<!-- PARENT · PLAN -->
+<sc-if value="{{ show.plan }}" hint-placeholder-val="{{ false }}">
+<section data-screen-label="Parent · Plan" style="display:flex;flex-wrap:wrap;gap:var(--space-8);align-items:flex-start">
+  <div style="flex:1.4 1 460px;min-width:0;display:flex;flex-direction:column;gap:var(--space-6)">
+    <div>
+      <div class="card-kicker" style="font-weight:700;color:var(--color-accent-700)">Step 3 · Plan</div>
+      <h1 style="margin-top:var(--space-2)">What will you practise?</h1>
+    </div>
+    <div class="field">
+      <label>Daily-living goal</label>
+      <input class="input" value="{{ goal }}" onChange="{{ setGoal }}" style="font-size:18px;min-height:52px;font-weight:600">
+      <div style="display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-3)">
+        <sc-for list="{{ goalPresets }}" as="g" hint-placeholder-count="3">
+          <button class="btn btn-secondary" onClick="{{ g.pick }}" style="font-family:var(--font-body);font-weight:600;font-size:13px">{{ g.label }}</button>
+        </sc-for>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:var(--space-4) var(--space-6)">
+      <sc-for list="{{ settingRows }}" as="r" hint-placeholder-count="5">
+        <div class="field">
+          <label>{{ r.label }}</label>
+          <div class="seg">
+            <sc-for list="{{ r.opts }}" as="op" hint-placeholder-count="3">
+              <label class="seg-opt" style="font-weight:600"><input type="radio" name="{{ r.key }}" checked="{{ op.on }}" onChange="{{ op.pick }}">{{ op.label }}</label>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+      <div class="field">
+        <label>Interest (sets tone only — never changes objects)</label>
+        <input class="input" value="{{ interest }}" onChange="{{ setInterest }}">
+      </div>
+    </div>
+  </div>
+  <aside style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:var(--space-4);padding-top:var(--space-8)">
+    <div class="card" style="padding:var(--space-4);gap:var(--space-3)">
+      <div class="card-title">Using {{ checkedCount }} confirmed objects</div>
+      <div style="display:flex;flex-wrap:wrap;gap:var(--space-1)">
+        <sc-for list="{{ confirmedObjs }}" as="o" hint-placeholder-count="4"><span class="tag tag-accent" style="font-size:13px;font-weight:600">{{ o.label }}</span></sc-for>
+      </div>
+    </div>
+    <div style="padding:var(--space-4);border-radius:var(--radius-lg);background:var(--color-accent-2-100);color:var(--color-accent-2-900);font-size:14px;line-height:1.6">
+      <strong>Low-risk tasks only.</strong> No heat, knives or sharp tools, electrical items, medication, chemicals or travel. Every step is yours to review before your child sees it.
+    </div>
+    <sc-if value="{{ busyGen }}" hint-placeholder-val="{{ false }}">
+      <button class="btn btn-primary" disabled="{{ true }}" style="align-self:flex-start;padding:14px 26px;font-size:17px">Drafting steps…</button>
+    </sc-if>
+    <sc-if value="{{ idleGen }}" hint-placeholder-val="{{ true }}">
+      <button class="btn btn-primary" onClick="{{ doGenerate }}" style="align-self:flex-start;padding:14px 26px;font-size:17px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path></svg>
+        Draft the lesson
+      </button>
+    </sc-if>
+  </aside>
+</section>
+</sc-if>
+
+<!-- PARENT · REVIEW -->
+<sc-if value="{{ show.review }}" hint-placeholder-val="{{ false }}">
+<section data-screen-label="Parent · Review" style="display:flex;flex-direction:column;gap:var(--space-6)">
+  <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-4)">
+    <div style="margin-right:auto;max-width:640px">
+      <div style="display:flex;align-items:center;gap:var(--space-2)">
+        <span class="card-kicker" style="font-weight:700;color:var(--color-accent-700)">Step 4 · Review</span>
+        <sc-if value="{{ published }}" hint-placeholder-val="{{ false }}"><span class="tag tag-accent-2" style="font-weight:700">Published · read-only</span></sc-if>
+        <sc-if value="{{ draft }}" hint-placeholder-val="{{ true }}"><span class="tag tag-neutral" style="font-weight:700">Draft</span></sc-if>
+      </div>
+      <h1 style="margin-top:var(--space-2)">{{ goal }}</h1>
+      <p style="font-size:15px;margin:0;text-wrap:pretty">One small, literal action per step, each tied to a real object in your photo. Edit anything before you publish.</p>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:var(--space-4)">
+    <sc-for list="{{ stepCards }}" as="s" hint-placeholder-count="4">
+      <article style="display:flex;flex-wrap:wrap;gap:var(--space-6);padding:var(--space-4);border-radius:calc(var(--radius-lg) * 1.15);background:var(--color-surface)">
+        <div style="flex:0 1 260px;min-width:200px;display:flex;flex-direction:column;gap:var(--space-2)">
+          <div style="position:relative;aspect-ratio:4/3;border-radius:var(--radius-md);overflow:hidden;background:var(--color-neutral-200)">
+            <image-slot id="desk-wide" shape="rect" placeholder="Wide photo"></image-slot>
+            <sc-for list="{{ s.hl }}" as="b" hint-placeholder-count="0">
+              <div style="position:absolute;pointer-events:none;left:{{ b.l }};top:{{ b.t }};width:{{ b.w }};height:{{ b.h }};border-radius:12px;border:{{ b.border }}"></div>
+            </sc-for>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:var(--space-1)">
+            <sc-for list="{{ s.objs }}" as="o" hint-placeholder-count="2"><span class="tag tag-accent" style="font-weight:600">{{ o }}</span></sc-for>
+          </div>
+        </div>
+        <div style="flex:1 1 380px;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--space-3) var(--space-4);align-content:start">
+          <div style="grid-column:1/-1;display:flex;align-items:center;gap:var(--space-3)">
+            <span style="width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--color-accent);color:var(--color-bg);font-family:var(--font-heading);font-size:18px">{{ s.n }}</span>
+            <input class="input" value="{{ s.title }}" onChange="{{ s.setTitle }}" disabled="{{ published }}" style="font-family:var(--font-heading);font-size:20px;background:transparent;border-color:transparent;padding-left:4px">
+          </div>
+          <div class="field" style="grid-column:1/-1"><label>What your child sees</label><input class="input" value="{{ s.instruction }}" onChange="{{ s.setInstruction }}" disabled="{{ published }}" style="font-size:17px;font-weight:600;min-height:44px;background:var(--color-neutral-100)"></div>
+          <div class="field"><label>What the guide says</label><input class="input" value="{{ s.narration }}" onChange="{{ s.setNarration }}" disabled="{{ published }}" style="background:var(--color-neutral-100)"></div>
+          <div class="field"><label>Hint</label><input class="input" value="{{ s.hint }}" onChange="{{ s.setHint }}" disabled="{{ published }}" style="background:var(--color-neutral-100)"></div>
+          <div class="field"><label>Done when</label><input class="input" value="{{ s.criteria }}" onChange="{{ s.setCriteria }}" disabled="{{ published }}" style="background:var(--color-neutral-100)"></div>
+          <label style="display:flex;align-items:center;gap:var(--space-2);font-size:14px;font-weight:600;align-self:end;min-height:36px;cursor:pointer">
+            <input type="checkbox" checked="{{ s.adult }}" onChange="{{ s.toggleAdult }}" disabled="{{ published }}">
+            A grown-up helps or checks this step
+          </label>
+        </div>
+      </article>
+    </sc-for>
+  </div>
+  <sc-if value="{{ draft }}" hint-placeholder-val="{{ true }}">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-4);padding:var(--space-4) var(--space-6);border-radius:999px;background:var(--color-accent-2-100);color:var(--color-accent-2-900)">
+      <label style="display:flex;align-items:center;gap:var(--space-2);font-size:15px;font-weight:600;margin-right:auto;cursor:pointer">
+        <input type="checkbox" checked="{{ safetyOk }}" onChange="{{ toggleSafety }}">
+        I've checked every step is safe and right for my child.
+      </label>
+      <button class="btn btn-secondary" onClick="{{ backToPlan }}">Back to plan</button>
+      <button class="btn btn-primary" onClick="{{ doPublish }}" disabled="{{ notSafe }}" style="padding:12px 24px;font-size:16px">Publish lesson</button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ published }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)">
+      <button class="btn btn-primary" onClick="{{ toChild }}" style="padding:14px 26px;font-size:17px">
+        Start child practice
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+      </button>
+      <button class="btn btn-secondary" onClick="{{ goHistory }}">See practice history</button>
+      <span class="text-muted" style="font-size:13px">Published lessons can't be edited — make a new draft to change steps.</span>
+    </div>
+  </sc-if>
+</section>
+</sc-if>
+
+<!-- PARENT · HISTORY -->
+<sc-if value="{{ show.history }}" hint-placeholder-val="{{ false }}">
+<section data-screen-label="Parent · History" style="display:flex;flex-direction:column;gap:var(--space-6);max-width:920px">
+  <div>
+    <div class="card-kicker" style="font-weight:700;color:var(--color-accent-700)">Practice history</div>
+    <h1 style="margin-top:var(--space-2)">{{ goal }}</h1>
+    <p style="font-size:15px;margin:0;text-wrap:pretty">These are records of what happened in each session — not scores, and not a measure of what your child can do on their own.</p>
+  </div>
+  <sc-if value="{{ noSessions }}" hint-placeholder-val="{{ true }}">
+    <div style="padding:var(--space-8);border-radius:calc(var(--radius-lg) * 1.15);background:var(--color-surface);display:flex;flex-direction:column;gap:var(--space-3);align-items:flex-start">
+      <div class="card-title" style="font-size:22px">No practice sessions yet</div>
+      <p style="margin:0">When your child practises this lesson, each step's outcome will appear here.</p>
+      <button class="btn btn-primary" onClick="{{ toChild }}">Open child mode</button>
+    </div>
+  </sc-if>
+  <sc-for list="{{ sessionCards }}" as="ss" hint-placeholder-count="0">
+    <article style="padding:var(--space-4) var(--space-6);border-radius:calc(var(--radius-lg) * 1.15);background:var(--color-surface);display:flex;flex-direction:column;gap:var(--space-3)">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)">
+        <span class="card-title" style="font-size:20px;margin-right:auto">{{ ss.title }}</span>
+        <span class="tag tag-neutral" style="font-weight:600">{{ ss.date }}</span>
+        <span class="{{ ss.endClass }}" style="font-weight:700">{{ ss.ended }}</span>
+      </div>
+      <table class="table">
+        <thead><tr><th>Step</th><th>Outcome</th><th>Recorded as</th><th>Hints</th></tr></thead>
+        <tbody>
+          <sc-for list="{{ ss.rows }}" as="r" hint-placeholder-count="4">
+            <tr><td style="font-weight:600">{{ r.title }}</td><td><span class="{{ r.cls }}" style="font-weight:600">{{ r.outcome }}</span></td><td>{{ r.source }}</td><td>{{ r.hints }}</td></tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </article>
+  </sc-for>
+  <sc-if value="{{ hasSessions }}" hint-placeholder-val="{{ false }}">
+    <div style="padding:var(--space-4) var(--space-6);border-radius:var(--radius-lg);background:var(--color-accent-100);color:var(--color-accent-900);font-size:14px;line-height:1.6">
+      <strong>Next time:</strong> if you'd like to try fewer prompts, draft a new lesson with support set to "Visual" or "Minimal". HomeSteps never changes support on its own.
+    </div>
+  </sc-if>
+</section>
+</sc-if>
+
+<!-- CHILD · GUIDE -->
+<sc-if value="{{ show.guide }}" hint-placeholder-val="{{ false }}">
+<section data-screen-label="Child · Draw guide" style="display:flex;flex-direction:column;gap:var(--space-6)">
+  <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-4)">
+    <div style="margin-right:auto">
+      <h1 style="font-size:48px;margin:0">Make your guide</h1>
+      <p style="font-size:20px;margin:var(--space-2) 0 0">Draw it here, or take a photo of a drawing on paper.</p>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="How to make your guide">
+      <label class="seg-opt" style="padding:14px 22px;font-size:17px;font-weight:700;gap:8px"><input type="radio" name="guideSrc" checked="{{ srcDraw }}" onChange="{{ pickSrcDraw }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"></path></svg>Draw here</label>
+      <label class="seg-opt" style="padding:14px 22px;font-size:17px;font-weight:700;gap:8px"><input type="radio" name="guideSrc" checked="{{ srcPhoto }}" onChange="{{ pickSrcPhoto }}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg>Photo of my drawing</label>
+    </div>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:var(--space-6);align-items:stretch">
+    <sc-if value="{{ srcPhoto }}" hint-placeholder-val="{{ false }}">
+      <div style="flex:1.3 1 420px;min-width:0;display:flex;flex-direction:column;gap:var(--space-3)">
+        <sc-if value="{{ noPhoto }}" hint-placeholder-val="{{ true }}">
+          <label style="width:100%;aspect-ratio:4/3;border-radius:calc(var(--radius-lg) * 1.15);background:var(--color-neutral-100);border:3px dashed var(--color-accent-2-400);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-3);cursor:pointer;text-align:center;padding:var(--space-6)">
+            <input type="file" accept="image/*" capture="environment" onChange="{{ onPhoto }}" style="position:absolute;opacity:0;width:0;height:0">
+            <span style="width:96px;height:96px;border-radius:50%;background:var(--color-accent);color:var(--color-bg);display:grid;place-items:center">
+              <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg>
+            </span>
+            <span style="font-family:var(--font-heading);font-size:28px">Take a photo</span>
+            <span style="font-size:17px;max-width:360px">Put your drawing flat on a table in good light. Only the drawing — no faces.</span>
+          </label>
+        </sc-if>
+        <sc-if value="{{ hasPhoto }}" hint-placeholder-val="{{ false }}">
+          <img src="{{ photo }}" alt="Photo of my drawing" style="width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:calc(var(--radius-lg) * 1.15);background:var(--color-neutral-100);box-shadow:var(--shadow-sm)">
+          <div style="display:flex;flex-wrap:wrap;gap:var(--space-3)">
+            <label class="btn btn-secondary" style="min-height:52px;padding:0 22px;font-size:16px;position:relative">
+              <input type="file" accept="image/*" capture="environment" onChange="{{ onPhoto }}" style="position:absolute;opacity:0;width:0;height:0">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path><circle cx="12" cy="13" r="3"></circle></svg>
+              Take another
+            </label>
+          </div>
+        </sc-if>
+      </div>
+    </sc-if>
+    <div style="flex:1.3 1 420px;min-width:0;flex-direction:column;gap:var(--space-3);display:{{ drawDisplay }}">
+      <canvas ref="{{ canvasRef }}" width="640" height="480" style="width:100%;aspect-ratio:4/3;border-radius:calc(var(--radius-lg) * 1.15);background:var(--color-neutral-100);box-shadow:var(--shadow-sm);touch-action:none;cursor:crosshair"></canvas>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)">
+        <sc-for list="{{ pens }}" as="p" hint-placeholder-count="4">
+          <button onClick="{{ p.pick }}" aria-label="Pen colour" style="width:52px;height:52px;border-radius:50%;border:none;cursor:pointer;background:{{ p.c }};box-shadow:{{ p.ring }}"></button>
+        </sc-for>
+        <button class="btn btn-secondary" onClick="{{ clearCanvas }}" style="margin-left:auto;min-height:52px;padding:0 22px;font-size:16px">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+          Start again
+        </button>
+      </div>
+    </div>
+    <div style="flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-6);border-radius:calc(var(--radius-lg) * 1.15);background:var(--color-surface)">
+      <div class="field">
+        <label style="font-size:15px">My guide's name</label>
+        <input class="input" value="{{ guideName }}" onChange="{{ setGuideName }}" style="font-family:var(--font-heading);font-size:24px;min-height:56px">
+      </div>
+      <sc-if value="{{ gen.none }}" hint-placeholder-val="{{ true }}">
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:var(--space-3)">
+          <button class="btn btn-primary" onClick="{{ makeGuide }}" disabled="{{ noDrawing }}" style="min-height:60px;font-size:20px">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path></svg>
+            Make my guide
+          </button>
+          <button class="btn btn-ghost" onClick="{{ useSimple }}" style="align-self:center;font-size:15px">Use a simple guide instead</button>
+        </div>
+      </sc-if>
+      <sc-if value="{{ gen.busy }}" hint-placeholder-val="{{ false }}">
+        <div style="flex:1;display:grid;place-items:center;text-align:center;gap:var(--space-3);padding:var(--space-6)">
+          <div style="width:96px;height:96px;border-radius:50%;background:var(--color-accent-2-200)"></div>
+          <div style="font-family:var(--font-heading);font-size:22px">Making {{ guideName }}…</div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ gen.ready }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3)">
+          <button onClick="{{ pickDrawing }}" style="all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:var(--space-2);padding:var(--space-3);border-radius:var(--radius-lg);background:var(--color-neutral-100);box-shadow:{{ ringDrawing }}">
+            <img src="{{ drawing }}" alt="My drawing" style="width:100%;aspect-ratio:1;object-fit:contain;border-radius:50%;background:var(--color-bg)">
+            <span style="font-weight:700;font-size:15px">My drawing</span>
+          </button>
+          <button onClick="{{ pickGenerated }}" style="all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:var(--space-2);padding:var(--space-3);border-radius:var(--radius-lg);background:var(--color-neutral-100);box-shadow:{{ ringGenerated }}">
+            <div style="width:100%;aspect-ratio:1;border-radius:50%;overflow:hidden;background:var(--color-accent-2-200)"><image-slot id="guide-generated" shape="circle" placeholder="New {{ guideName }}"></image-slot></div>
+            <span style="font-weight:700;font-size:15px">New {{ guideName }}</span>
+          </button>
+        </div>
+        <button class="btn btn-primary" onClick="{{ confirmGuide }}" style="min-height:60px;font-size:20px">Use this guide</button>
+      </sc-if>
+    </div>
+  </div>
+</section>
+</sc-if>
+
+<!-- CHILD · LESSONS -->
+<sc-if value="{{ show.lessons }}" hint-placeholder-val="{{ false }}">
+<section data-screen-label="Child · Choose lesson" style="display:flex;flex-direction:column;gap:var(--space-6)">
+  <div style="display:flex;align-items:center;gap:var(--space-4)">
+    <div style="width:96px;height:96px;flex:none;border-radius:50%;overflow:hidden;background:var(--color-accent-2-200);display:grid;place-items:center">
+      <sc-if value="{{ av.drawing }}" hint-placeholder-val="{{ false }}"><img src="{{ drawing }}" alt="" style="width:100%;height:100%;object-fit:contain"></sc-if>
+      <sc-if value="{{ av.generated }}" hint-placeholder-val="{{ false }}"><image-slot id="guide-generated" shape="circle" placeholder="Guide"></image-slot></sc-if>
+      <sc-if value="{{ av.simple }}" hint-placeholder-val="{{ true }}"><span style="font-family:var(--font-heading);font-size:44px;color:var(--color-accent-2-800)">{{ guideInitial }}</span></sc-if>
+    </div>
+    <div>
+      <h1 style="font-size:44px;margin:0">Hi! I'm {{ guideName }}.</h1>
+      <p style="font-size:20px;margin:var(--space-1) 0 0">Pick something to practise.</p>
+    </div>
+  </div>
+  <sc-if value="{{ published }}" hint-placeholder-val="{{ true }}">
+    <button onClick="{{ openLesson }}" style="all:unset;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-6);padding:var(--space-4);max-width:760px;border-radius:calc(var(--radius-lg) * 1.15);background:var(--color-surface);box-shadow:var(--shadow-md)">
+      <div style="flex:0 0 240px;aspect-ratio:4/3;border-radius:var(--radius-lg);overflow:hidden;background:var(--color-neutral-200);position:relative"><image-slot id="desk-wide" shape="rect" placeholder="Desk photo"></image-slot></div>
+      <div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:var(--space-2)">
+        <span style="font-family:var(--font-heading);font-size:32px;line-height:1.1">{{ goal }}</span>
+        <span style="font-size:18px">{{ stepCount }} small steps</span>
+      </div>
+      <span style="width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--color-accent);color:var(--color-bg);flex:none">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+      </span>
+    </button>
+  </sc-if>
+  <sc-if value="{{ draft }}" hint-placeholder-val="{{ false }}">
+    <div style="max-width:640px;padding:var(--space-6);border-radius:calc(var(--radius-lg) * 1.15);background:var(--color-surface);display:flex;flex-direction:column;gap:var(--space-3);align-items:flex-start">
+      <span style="font-family:var(--font-heading);font-size:28px">No lesson is ready yet.</span>
+      <span style="font-size:18px">A grown-up needs to make one first.</span>
+      <button class="btn btn-secondary" onClick="{{ toParent }}" style="min-height:52px;padding:0 22px;font-size:16px">Go to grown-up mode</button>
+    </div>
+  </sc-if>
+  <button class="btn btn-ghost" onClick="{{ redoGuide }}" style="align-self:flex-start;font-size:16px">Change my guide</button>
+</section>
+</sc-if>
+
+<!-- CHILD · PRACTICE -->
+<sc-if value="{{ show.practice }}" hint-placeholder-val="{{ false }}">
+<section data-screen-label="Child · Practice" style="display:flex;flex-direction:column;gap:var(--space-4);position:relative">
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)">
+    <sc-for list="{{ phaseChips }}" as="ph" hint-placeholder-count="3">
+      <span style="padding:8px 18px;border-radius:999px;font-weight:700;font-size:15px;background:{{ ph.bg }};color:{{ ph.fg }}">{{ ph.label }}</span>
+    </sc-for>
+    <div style="display:flex;gap:8px;margin-left:auto">
+      <sc-for list="{{ dots }}" as="d" hint-placeholder-count="4">
+        <span style="width:18px;height:18px;border-radius:50%;background:{{ d.bg }};box-shadow:{{ d.ring }}"></span>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-wrap:wrap;gap:var(--space-6);align-items:stretch">
+    <div style="flex:1.7 1 480px;min-width:0;position:relative;aspect-ratio:4/3;border-radius:calc(var(--radius-lg) * 1.15);overflow:hidden;background:var(--color-surface)">
+      <image-slot id="desk-wide" shape="rect" placeholder="Your desk photo"></image-slot>
+      <sc-for list="{{ practiceHL }}" as="b" hint-placeholder-count="0">
+        <div style="position:absolute;pointer-events:none;left:{{ b.l }};top:{{ b.t }};width:{{ b.w }};height:{{ b.h }};border-radius:var(--radius-lg);border:{{ b.border }};box-shadow:{{ b.shadow }}"></div>
+      </sc-for>
+      <span style="position:absolute;left:16px;top:16px;padding:6px 14px;border-radius:999px;background:var(--color-neutral-100);font-size:13px;font-weight:700">Your real desk</span>
+    </div>
+    <div style="flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-6);border-radius:calc(var(--radius-lg) * 1.15);background:var(--color-accent-2-100)">
+      <div style="display:flex;align-items:center;gap:var(--space-3)">
+        <div style="width:132px;height:132px;flex:none;border-radius:50%;overflow:hidden;background:var(--color-accent-2-200);display:grid;place-items:center;position:relative">
+          <sc-if value="{{ av.drawing }}" hint-placeholder-val="{{ false }}"><img src="{{ drawing }}" alt="" style="width:100%;height:100%;object-fit:contain"></sc-if>
+          <sc-if value="{{ av.generated }}" hint-placeholder-val="{{ false }}"><image-slot id="guide-generated" shape="circle" placeholder="Guide"></image-slot></sc-if>
+          <sc-if value="{{ av.simple }}" hint-placeholder-val="{{ true }}"><span style="font-family:var(--font-heading);font-size:60px;color:var(--color-accent-2-800)">{{ guideInitial }}</span></sc-if>
+        </div>
+        <div>
+          <div style="font-family:var(--font-heading);font-size:26px;color:var(--color-accent-2-900)">{{ guideName }}</div>
+          <div style="font-size:15px;color:var(--color-accent-2-800)">your guide</div>
+        </div>
+      </div>
+      <div style="position:relative;padding:var(--space-4) var(--space-6);border-radius:var(--radius-lg);background:var(--color-neutral-100);font-size:22px;line-height:1.4;font-weight:600">
+        <span style="position:absolute;left:40px;top:-10px;width:20px;height:20px;background:var(--color-neutral-100);transform:rotate(45deg);border-radius:4px"></span>
+        <span style="position:relative">{{ bubble }}</span>
+      </div>
+      <sc-if value="{{ showVoiceNote }}" hint-placeholder-val="{{ false }}">
+        <span style="font-size:12px;color:var(--color-accent-2-800)">Voice: browser speech (fallback)</span>
+      </sc-if>
+    </div>
+  </div>
+
+  <sc-if value="{{ ph.ready }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-4)">
+      <h2 style="font-size:44px;margin:0;margin-right:auto">{{ readyLine }}</h2>
+      <button class="btn btn-secondary" onClick="{{ play }}" style="min-height:64px;padding:0 26px;font-size:20px">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"></path><path d="M16 9a5 5 0 0 1 0 6"></path></svg>Listen
+      </button>
+      <button class="btn btn-primary" onClick="{{ start }}" style="min-height:64px;padding:0 34px;font-size:22px">I'm ready</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ ph.step }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-direction:column;gap:var(--space-4)">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)">
+        <h2 style="font-size:44px;margin:0;text-wrap:pretty">{{ curInstruction }}</h2>
+        <sc-if value="{{ curAdult }}" hint-placeholder-val="{{ false }}">
+          <span class="tag tag-accent" style="font-size:15px;font-weight:700;padding:6px 14px">A grown-up helps with this one</span>
+        </sc-if>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)">
+        <button class="btn btn-secondary" onClick="{{ play }}" style="min-height:64px;padding:0 24px;font-size:20px">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"></path><path d="M16 9a5 5 0 0 1 0 6"></path><path d="M19.364 18.364a9 9 0 0 0 0-12.728"></path></svg>Play
+        </button>
+        <button class="btn btn-secondary" onClick="{{ hint }}" style="min-height:64px;padding:0 24px;font-size:20px">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></svg>Help
+        </button>
+        <button class="btn btn-secondary" onClick="{{ pause }}" style="min-height:64px;padding:0 24px;font-size:20px">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="4" width="4" height="16" rx="1"></rect><rect x="6" y="4" width="4" height="16" rx="1"></rect></svg>Pause
+        </button>
+        <sc-if value="{{ canSkip }}" hint-placeholder-val="{{ true }}">
+          <button class="btn btn-ghost" onClick="{{ skip }}" style="min-height:64px;padding:0 18px;font-size:18px">Skip</button>
+        </sc-if>
+        <button class="btn btn-primary" onClick="{{ done }}" style="min-height:72px;padding:0 36px;font-size:24px;margin-left:auto">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>I did it
+        </button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);padding:var(--space-3) var(--space-4);border-radius:999px;background:var(--color-surface)">
+        <label style="display:flex;align-items:center;gap:var(--space-2);font-size:16px;font-weight:600;cursor:pointer">
+          <input type="checkbox" checked="{{ adultChecked }}" onChange="{{ toggleAdultCheck }}" style="width:24px;height:24px">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></svg>
+          Grown-up checked this step
+        </label>
+        <sc-if value="{{ hasWarn }}" hint-placeholder-val="{{ false }}">
+          <span style="font-size:15px;font-weight:600;color:var(--color-accent-800)">{{ warn }}</span>
+        </sc-if>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ ph.finished }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-4)">
+      <h2 style="font-size:44px;margin:0;margin-right:auto">{{ finishLine }}</h2>
+      <button class="btn btn-secondary" onClick="{{ again }}" style="min-height:64px;padding:0 26px;font-size:20px">Practise again</button>
+      <button class="btn btn-primary" onClick="{{ toParentHistory }}" style="min-height:64px;padding:0 26px;font-size:20px">Back to grown-up</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ paused }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;inset:-12px;border-radius:calc(var(--radius-lg) * 1.15);background:color-mix(in srgb, var(--color-bg) 92%, transparent);display:grid;place-items:center;z-index:5">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:var(--space-4);text-align:center">
+        <h2 style="font-size:48px;margin:0">Paused.</h2>
+        <p style="font-size:22px;margin:0">Take your time.</p>
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:var(--space-3)">
+          <button class="btn btn-primary" onClick="{{ resume }}" style="min-height:64px;padding:0 32px;font-size:22px">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>Keep going
+          </button>
+          <button class="btn btn-secondary" onClick="{{ stop }}" style="min-height:64px;padding:0 26px;font-size:20px">Stop for now</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</section>
+</sc-if>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;startMode&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;parent&quot;,&quot;child&quot;],&quot;default&quot;:&quot;parent&quot;,&quot;tsType&quot;:&quot;'parent'|'child'&quot;},&quot;highlight&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;ring&quot;,&quot;spotlight&quot;],&quot;default&quot;:&quot;ring&quot;,&quot;tsType&quot;:&quot;'ring'|'spotlight'&quot;,&quot;section&quot;:&quot;Practice&quot;}}">
+const OBJECTS = [
+  { id: 'o1', label: 'blue school bag', checked: true, conf: 'clear', box: [6, 30, 32, 58] },
+  { id: 'o2', label: 'yellow notebook', checked: true, conf: 'clear', box: [44, 58, 22, 26] },
+  { id: 'o3', label: 'green water bottle', checked: true, conf: 'clear', box: [72, 22, 12, 62] },
+  { id: 'o4', label: 'pencil case', checked: true, conf: 'clear', box: [46, 36, 20, 16] },
+  { id: 'o5', label: 'phone charger', checked: false, conf: 'unsure', box: [87, 72, 11, 14] }
+];
+const PENS = ['#201e1d', '#c67139', '#7a8a5e', '#8c491a', '#56633f'];
+const SETTINGS = [
+  { key: 'reading_level', label: 'Reading level', opts: [['pre_reader', 'Pre-reader'], ['early', 'Early'], ['confident', 'Confident']] },
+  { key: 'support_level', label: 'Support', opts: [['full', 'Full'], ['visual', 'Visual'], ['minimal', 'Minimal']] },
+  { key: 'sensory_mode', label: 'Sensory', opts: [['calm', 'Calm'], ['standard', 'Standard']] },
+  { key: 'audio_enabled', label: 'Spoken guide', opts: [[true, 'On'], [false, 'Off']] },
+  { key: 'language', label: 'Language', opts: [['en', 'English'], ['zh', '中文']] }
+];
+
+class Component extends DCLogic {
+  state = {
+    mode: this.props.startMode ?? 'parent',
+    pStep: 'scan', consent: false, busy: null,
+    scanned: false, confirmed: false, generated: false, published: false, safetyOk: false,
+    objects: OBJECTS.map(o => ({ ...o })), newObj: '',
+    goal: 'Pack my school bag',
+    settings: { reading_level: 'pre_reader', language: 'en', sensory_mode: 'calm', audio_enabled: true, support_level: 'full' },
+    interest: 'dinosaurs',
+    steps: [],
+    cStep: 'guide', guideName: 'Pip', hasDrawing: false, drawing: null, gen: 'none', avatar: 'simple', pen: PENS[2], src: 'draw', photo: null,
+    p: { idx: -1, hints: 0, showHint: false, paused: false, adult: false, results: [], warn: '', stopped: false },
+    sessions: [], spoke: false
+  };
+
+  componentWillUnmount() { try { speechSynthesis.cancel(); } catch (e) {} }
+
+  canvasRef = (el) => {
+    if (!el || el === this._cv) return;
+    this._cv = el;
+    const ctx = el.getContext('2d');
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    let down = false, last = null;
+    const pos = e => { const r = el.getBoundingClientRect(); return [(e.clientX - r.left) * el.width / r.width, (e.clientY - r.top) * el.height / r.height]; };
+    el.onpointerdown = e => {
+      down = true; last = pos(e); el.setPointerCapture(e.pointerId);
+      ctx.fillStyle = this.state.pen; ctx.beginPath(); ctx.arc(last[0], last[1], 7, 0, Math.PI * 2); ctx.fill();
+      if (!this.state.hasDrawing) this.setState({ hasDrawing: true });
+    };
+    el.onpointermove = e => {
+      if (!down) return; const q = pos(e);
+      ctx.strokeStyle = this.state.pen; ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(last[0], last[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); last = q;
+    };
+    el.onpointerup = el.onpointercancel = () => { down = false; };
+    if (this.state.drawing) { const img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0); img.src = this.state.drawing; }
+  };
+
+  speak(text) {
+    if (!this.state.settings.audio_enabled || !text) return;
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 0.85; speechSynthesis.speak(u); this.setState({ spoke: true }); } catch (e) {}
+  }
+  later(busy, ms, patch) { this.setState({ busy }); setTimeout(() => this.setState({ busy: null, ...patch }), ms); }
+  lab(id) { const o = this.state.objects.find(x => x.id === id); return o ? o.label : id; }
+  setP(patch) { this.setState(s => ({ p: { ...s.p, ...patch } })); }
+
+  buildSteps() {
+    const ok = id => this.state.objects.some(o => o.id === id && o.checked);
+    const L = id => this.lab(id);
+    const out = [];
+    if (ok('o1')) out.push({ id: 's1', title: 'Open the bag', instruction: `Open your ${L('o1')}.`, narration: `Open your ${L('o1')}.`, hint: `Look at the ${L('o1')} on the desk.`, criteria: 'The bag is open.', object_ids: ['o1'], adult: false });
+    if (ok('o2')) out.push({ id: 's2', title: 'Pack the notebook', instruction: 'Put your notebook in the bag.', narration: `Put your ${L('o2')} in the bag.`, hint: `Look for the ${L('o2')}.`, criteria: 'The notebook is inside the bag.', object_ids: ['o2', 'o1'], adult: false });
+    if (ok('o4')) out.push({ id: 's3', title: 'Pack the pencil case', instruction: 'Put your pencil case in the bag.', narration: `Put your ${L('o4')} in the bag.`, hint: `The ${L('o4')} is next to the notebook.`, criteria: 'The pencil case is inside the bag.', object_ids: ['o4', 'o1'], adult: false });
+    if (ok('o3')) out.push({ id: 's4', title: 'Pack the bottle', instruction: 'Put your bottle in the bag.', narration: `Put your ${L('o3')} in the bag.`, hint: `Look for the ${L('o3')}.`, criteria: 'The closed bottle is in the bag.', object_ids: ['o3', 'o1'], adult: false });
+    if (ok('o1')) out.push({ id: 's5', title: 'Close the bag', instruction: 'Close your bag. A grown-up checks it.', narration: 'Close your bag. Then a grown-up will check it.', hint: 'Pull the zip all the way round.', criteria: 'The bag is zipped and a grown-up has checked.', object_ids: ['o1'], adult: true });
+    return out.slice(0, 6);
+  }
+
+  boxesFor(ids, kind) {
+    const spot = (this.props.highlight ?? 'ring') === 'spotlight';
+    return ids.map(id => this.state.objects.find(o => o.id === id)).filter(o => o && o.checked && o.box).map((o, i) => {
+      const [x, y, w, h] = o.box;
+      const primary = i === 0;
+      return {
+        l: x + '%', t: y + '%', w: w + '%', h: h + '%',
+        border: primary ? (kind === 'thumb' ? '3px solid var(--color-accent)' : '5px solid var(--color-accent)') : '3px dashed var(--color-accent-2-600)',
+        shadow: primary && spot ? '0 0 0 2000px color-mix(in srgb, var(--color-neutral-900) 45%, transparent)' : (primary ? '0 0 0 6px color-mix(in srgb, var(--color-accent) 25%, transparent)' : 'none')
+      };
+    });
+  }
+
+  saveSession(results, ended) {
+    this.setState(s => ({ sessions: [{ n: s.sessions.length + 1, at: new Date(), ended, results, guide: s.guideName }, ...s.sessions] }));
+  }
+
+  act(type) {
+    const { p, steps } = this.state;
+    const s = steps[p.idx];
+    const advance = (res) => {
+      const results = [...p.results, res];
+      const idx = p.idx + 1;
+      const fin = idx >= steps.length;
+      this.setP({ idx, results, hints: 0, showHint: false, adult: false, warn: '' });
+      if (fin) { this.saveSession(results, 'finished'); this.speak('We practised together.'); }
+    };
+    if (type === 'hint') { this.setP({ hints: p.hints + 1, showHint: true }); this.speak(s.hint); }
+    if (type === 'done') {
+      if (s.adult && !p.adult) return this.setP({ warn: 'Ask a grown-up to tick the box first.' });
+      advance({ step_id: s.id, status: 'completed', hints: p.hints, source: p.adult ? 'adult_confirmed' : 'self_report' });
+    }
+    if (type === 'skip' && !s.adult) advance({ step_id: s.id, status: 'skipped', hints: p.hints, source: 'skipped' });
+    if (type === 'stop') { this.saveSession(p.results, 'stopped'); this.setP({ idx: steps.length, paused: false, stopped: true }); }
+  }
+
+  renderVals() {
+    const st = this.state;
+    const isParent = st.mode === 'parent';
+    const reach = { scan: true, objects: st.scanned, plan: st.confirmed, review: st.generated, history: st.published };
+    const pLabels = [['scan', 'Scan'], ['objects', 'Objects'], ['plan', 'Plan'], ['review', 'Review'], ['history', 'History']];
+    const cLabels = [['guide', 'My guide'], ['lessons', 'Lessons'], ['practice', 'Practice']];
+    const cReach = { guide: true, lessons: true, practice: st.published && st.p.idx > -2 && st.cStep === 'practice' };
+    const cur = isParent ? st.pStep : st.cStep;
+    const navSteps = (isParent ? pLabels : cLabels).map(([k, label], i) => {
+      const on = cur === k;
+      return {
+        n: i + 1, label, disabled: isParent ? !reach[k] : !cReach[k],
+        go: () => this.setState(isParent ? { pStep: k } : { cStep: k }),
+        bg: on ? 'var(--color-surface)' : 'transparent', fg: 'var(--color-text)',
+        dotBg: on ? 'var(--color-accent)' : 'var(--color-neutral-200)', dotFg: on ? 'var(--color-bg)' : 'var(--color-neutral-800)'
+      };
+    });
+
+    const checked = st.objects.filter(o => o.checked);
+    const updObj = (id, patch) => this.setState(s => ({ objects: s.objects.map(o => o.id === id ? { ...o, ...patch } : o) }));
+    const objBoxes = st.objects.filter(o => o.box).map(o => ({
+      l: o.box[0] + '%', t: o.box[1] + '%', w: o.box[2] + '%', h: o.box[3] + '%', label: o.label,
+      border: o.checked ? '4px solid var(--color-accent)' : '3px dashed var(--color-neutral-500)',
+      fill: o.checked ? 'color-mix(in srgb, var(--color-accent) 10%, transparent)' : 'transparent',
+      chipBg: o.checked ? 'var(--color-accent)' : 'var(--color-neutral-200)', chipFg: o.checked ? 'var(--color-bg)' : 'var(--color-neutral-800)'
+    }));
+    const objRows = st.objects.map(o => ({
+      checked: o.checked, label: o.label,
+      toggle: () => updObj(o.id, { checked: !o.checked }),
+      rename: e => updObj(o.id, { label: e.target.value }),
+      conf: o.box ? (o.conf === 'unsure' ? 'Unsure' : 'In photo') : 'No highlight',
+      tagClass: o.conf === 'unsure' ? 'tag tag-accent' : (o.box ? 'tag tag-accent-2' : 'tag tag-neutral')
+    }));
+
+    const settingRows = SETTINGS.map(r => ({
+      key: r.key, label: r.label,
+      opts: r.opts.map(([v, label]) => ({ label, on: st.settings[r.key] === v, pick: () => this.setState(s => ({ settings: { ...s.settings, [r.key]: v } })) }))
+    }));
+
+    const updStep = (id, patch) => this.setState(s => ({ steps: s.steps.map(x => x.id === id ? { ...x, ...patch } : x) }));
+    const stepCards = st.steps.map((s, i) => ({
+      n: i + 1, title: s.title, instruction: s.instruction, narration: s.narration, hint: s.hint, criteria: s.criteria, adult: s.adult,
+      objs: s.object_ids.map(id => this.lab(id)), hl: this.boxesFor(s.object_ids, 'thumb'),
+      setTitle: e => updStep(s.id, { title: e.target.value }),
+      setInstruction: e => updStep(s.id, { instruction: e.target.value }),
+      setNarration: e => updStep(s.id, { narration: e.target.value }),
+      setHint: e => updStep(s.id, { hint: e.target.value }),
+      setCriteria: e => updStep(s.id, { criteria: e.target.value }),
+      toggleAdult: () => updStep(s.id, { adult: !s.adult })
+    }));
+
+    const sessionCards = st.sessions.map(ss => ({
+      title: `Session ${ss.n} · with ${ss.guide}`,
+      date: ss.at.toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }),
+      ended: ss.ended === 'finished' ? 'Finished' : 'Stopped early',
+      endClass: ss.ended === 'finished' ? 'tag tag-accent-2' : 'tag tag-neutral',
+      rows: st.steps.map(s => {
+        const r = ss.results.find(x => x.step_id === s.id);
+        return {
+          title: s.title,
+          outcome: !r ? 'Not reached' : (r.status === 'completed' ? 'Done' : 'Skipped'),
+          cls: !r ? 'tag tag-neutral' : (r.status === 'completed' ? 'tag tag-accent-2' : 'tag tag-accent'),
+          source: !r ? '—' : ({ self_report: 'Child said done', adult_confirmed: 'Grown-up confirmed', skipped: '—' })[r.source],
+          hints: r ? r.hints : '—'
+        };
+      })
+    }));
+
+    // practice
+    const p = st.p;
+    const total = st.steps.length;
+    const phase = p.idx < 0 ? 'ready' : (p.idx >= total ? 'finished' : 'step');
+    const s = st.steps[p.idx];
+    const firstObjs = st.steps[0] ? st.steps[0].object_ids : [];
+    const hlIds = phase === 'step' ? s.object_ids : (phase === 'ready' ? [] : []);
+    const shortGoal = st.goal.replace(/^pack my/i, 'pack your');
+    const readyLine = `Let's ${shortGoal.charAt(0).toLowerCase()}${shortGoal.slice(1)}.`;
+    const finishLine = p.stopped ? "We stopped. That's okay." : 'We practised together.';
+    const bubble = phase === 'ready' ? readyLine : phase === 'finished' ? finishLine : (p.showHint ? s.hint : s.narration);
+    const phaseChips = [['ready', 'Ready'], ['step', phase === 'step' ? `Practice ${p.idx + 1}/${total}` : 'Practice'], ['finished', 'Finished']].map(([k, label]) => ({
+      label, bg: k === phase ? 'var(--color-accent)' : 'var(--color-surface)', fg: k === phase ? 'var(--color-bg)' : 'var(--color-neutral-800)'
+    }));
+    const dots = st.steps.map((x, i) => {
+      const r = p.results[i];
+      return { bg: r ? (r.status === 'completed' ? 'var(--color-accent-2)' : 'var(--color-neutral-400)') : (i === p.idx ? 'var(--color-accent)' : 'var(--color-neutral-300)'), ring: i === p.idx && phase === 'step' ? '0 0 0 4px var(--color-accent-200)' : 'none' };
+    });
+
+    const toChild = () => this.setState(s2 => ({ mode: 'child', cStep: s2.avatar !== 'simple' || s2.gen === 'ready' ? 'lessons' : 'guide' }));
+
+    return {
+      isParent, isChild: !isParent, navSteps,
+      toParent: () => this.setState({ mode: 'parent' }),
+      toChild,
+      show: {
+        scan: isParent && st.pStep === 'scan', objects: isParent && st.pStep === 'objects', plan: isParent && st.pStep === 'plan',
+        review: isParent && st.pStep === 'review', history: isParent && st.pStep === 'history',
+        guide: !isParent && st.cStep === 'guide', lessons: !isParent && st.cStep === 'lessons', practice: !isParent && st.cStep === 'practice' && st.published
+      },
+      // scan
+      consent: st.consent, noConsent: !st.consent, toggleConsent: () => this.setState({ consent: !st.consent }),
+      busyScan: st.busy === 'scan', idleScan: st.busy !== 'scan',
+      doScan: () => this.later('scan', 1400, { scanned: true, pStep: 'objects' }),
+      // objects
+      objBoxes, objRows, newObj: st.newObj, noNewObj: !st.newObj.trim(),
+      setNewObj: e => this.setState({ newObj: e.target.value }),
+      addObj: () => this.setState(s2 => ({ newObj: '', objects: [...s2.objects, { id: 'o' + (s2.objects.length + 1), label: s2.newObj.trim(), checked: true, conf: 'added', box: null }] })),
+      checkedCount: checked.length, noneChecked: checked.length === 0,
+      confirmObjs: () => this.setState({ confirmed: true, pStep: 'plan', generated: false, published: false, safetyOk: false }),
+      confirmedObjs: checked,
+      // plan
+      goal: st.goal, setGoal: e => this.setState({ goal: e.target.value }),
+      goalPresets: ['Pack my school bag', 'Put toys in the box', 'Set out my cup and bowl'].map(label => ({ label, pick: () => this.setState({ goal: label }) })),
+      settingRows, interest: st.interest, setInterest: e => this.setState({ interest: e.target.value }),
+      busyGen: st.busy === 'gen', idleGen: st.busy !== 'gen',
+      doGenerate: () => this.later('gen', 1600, { steps: this.buildSteps(), generated: true, published: false, safetyOk: false, pStep: 'review' }),
+      // review
+      stepCards, published: st.published, draft: !st.published,
+      safetyOk: st.safetyOk, notSafe: !st.safetyOk, toggleSafety: () => this.setState({ safetyOk: !st.safetyOk }),
+      backToPlan: () => this.setState({ pStep: 'plan' }),
+      doPublish: () => this.setState({ published: true }),
+      goHistory: () => this.setState({ pStep: 'history' }),
+      // history
+      sessionCards, noSessions: st.sessions.length === 0, hasSessions: st.sessions.length > 0,
+      // child guide
+      pens: PENS.map(c => ({ c, pick: () => this.setState({ pen: c }), ring: st.pen === c ? '0 0 0 4px var(--color-bg), 0 0 0 7px var(--color-text)' : 'none' })),
+      canvasRef: this.canvasRef,
+      clearCanvas: () => { if (this._cv) this._cv.getContext('2d').clearRect(0, 0, this._cv.width, this._cv.height); this.setState({ hasDrawing: false, drawing: null, gen: 'none' }); },
+      guideName: st.guideName, setGuideName: e => this.setState({ guideName: e.target.value }),
+      guideInitial: (st.guideName.trim()[0] || '?').toUpperCase(),
+      gen: { none: st.gen === 'none', busy: st.gen === 'busy', ready: st.gen === 'ready' },
+      srcDraw: st.src !== 'photo', srcPhoto: st.src === 'photo',
+      pickSrcDraw: () => this.setState({ src: 'draw', gen: 'none' }), pickSrcPhoto: () => this.setState({ src: 'photo', gen: 'none' }),
+      drawDisplay: st.src === 'photo' ? 'none' : 'flex',
+      photo: st.photo, hasPhoto: !!st.photo, noPhoto: !st.photo,
+      onPhoto: e => {
+        const f = e.target.files && e.target.files[0]; if (!f) return;
+        const img = new Image(), url = URL.createObjectURL(f);
+        img.onload = () => {
+          const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+          const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k;
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          this.setState({ photo: c.toDataURL('image/jpeg', 0.85), gen: 'none' });
+        };
+        img.src = url; e.target.value = '';
+      },
+      noDrawing: st.src === 'photo' ? !st.photo : !st.hasDrawing,
+      makeGuide: () => { const d = st.src === 'photo' ? st.photo : (this._cv ? this._cv.toDataURL() : null); this.setState({ drawing: d, gen: 'busy', avatar: 'generated' }); setTimeout(() => this.setState({ gen: 'ready' }), 1800); },
+      useSimple: () => this.setState({ avatar: 'simple', cStep: 'lessons' }),
+      drawing: st.drawing,
+      pickDrawing: () => this.setState({ avatar: 'drawing' }), pickGenerated: () => this.setState({ avatar: 'generated' }),
+      ringDrawing: st.avatar === 'drawing' ? '0 0 0 4px var(--color-accent)' : 'none',
+      ringGenerated: st.avatar === 'generated' ? '0 0 0 4px var(--color-accent)' : 'none',
+      confirmGuide: () => this.setState({ cStep: 'lessons' }),
+      av: { drawing: st.avatar === 'drawing' && !!st.drawing, generated: st.avatar === 'generated', simple: st.avatar === 'simple' || (st.avatar === 'drawing' && !st.drawing) },
+      redoGuide: () => this.setState({ cStep: 'guide', gen: st.drawing ? 'ready' : 'none' }),
+      stepCount: total,
+      openLesson: () => this.setState({ cStep: 'practice', p: { idx: -1, hints: 0, showHint: false, paused: false, adult: false, results: [], warn: '', stopped: false } }),
+      // practice
+      ph: { ready: phase === 'ready', step: phase === 'step', finished: phase === 'finished' },
+      phaseChips, dots, readyLine, finishLine, bubble,
+      practiceHL: this.boxesFor(hlIds, 'big'),
+      curInstruction: s ? s.instruction : '', curAdult: !!(s && s.adult), canSkip: !!(s && !s.adult),
+      adultChecked: p.adult, toggleAdultCheck: () => this.setP({ adult: !p.adult, warn: '' }),
+      warn: p.warn, hasWarn: !!p.warn, paused: p.paused,
+      showVoiceNote: st.spoke && st.settings.audio_enabled,
+      play: () => this.speak(bubble),
+      start: () => this.setP({ idx: 0 }),
+      hint: () => this.act('hint'), done: () => this.act('done'), skip: () => this.act('skip'), stop: () => this.act('stop'),
+      pause: () => { try { speechSynthesis.cancel(); } catch (e) {} this.setP({ paused: true }); },
+      resume: () => this.setP({ paused: false }),
+      again: () => this.setState({ p: { idx: -1, hints: 0, showHint: false, paused: false, adult: false, results: [], warn: '', stopped: false } }),
+      toParentHistory: () => this.setState({ mode: 'parent', pStep: 'history' })
+    };
+  }
+}
+</script>
+</body>
+</html>
