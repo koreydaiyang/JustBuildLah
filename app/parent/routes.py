@@ -10,7 +10,16 @@ from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 from app.config import get_settings
 from app.parent import service
 from app.shared import images
-from app.shared.models import Lesson, LessonCreate, LessonPatch, PublishBody, Scan, ScanPatch
+from app.shared.models import (
+    Lesson,
+    LessonCreate,
+    LessonPatch,
+    LocateBody,
+    LocateResponse,
+    PublishBody,
+    Scan,
+    ScanPatch,
+)
 
 router = APIRouter(prefix="/api", tags=["parent"])
 
@@ -24,6 +33,11 @@ def create_scan(response: Response, zone: str = Form(...), photos: list[UploadFi
     # ("live"), needs manual entry in sample mode ("manual") or the model was unreachable.
     response.headers["X-HomeSteps-Detection"] = source
     return scan
+
+
+@router.post("/home/scans/{scan_id}/locate", response_model=LocateResponse)
+def locate_object(scan_id: str, body: LocateBody) -> LocateResponse:
+    return service.locate_object(scan_id, body)
 
 
 @router.get("/home/scans/{scan_id}", response_model=Scan)

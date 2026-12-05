@@ -54,6 +54,9 @@ class NoNetworkClient:
 
 
 def _reset() -> None:
+    from app.admin import service as admin
+
+    admin.reset_attempts()
     config.reset_settings()
     store.reset_backend()
     ai.reset_client()
@@ -99,6 +102,7 @@ class FakeAI:
         self.image: list = []
         self.speech: list = []
         self.calls: list[tuple] = []
+        self.image_fn = None  # optional: parts -> bytes, for tests where the prompt decides the picture
 
     @staticmethod
     def _next(queue: list, what: str):
@@ -115,6 +119,8 @@ class FakeAI:
 
     def generate_image(self, parts):
         self.calls.append(("image", list(parts)))
+        if self.image_fn is not None:
+            return self.image_fn(list(parts))
         return self._next(self.image, "image")
 
     def generate_speech(self, text, voice_name):
@@ -241,6 +247,22 @@ def blank_bytes() -> bytes:
 
 
 # ---- flow helpers ------------------------------------------------------------------
+
+ADMIN_PASSCODE = "000000"  # the documented default; not a secret
+
+
+def unlock_admin(client: TestClient, passcode: str = ADMIN_PASSCODE) -> None:
+    response = client.post("/api/admin/unlock", json={"passcode": passcode})
+    assert response.status_code == 200, response.text
+
+
+def approve_guide(client: TestClient, character_id: str, motion: str | None = None) -> dict:
+    """What an adult does in the admin area before a child can use a new guide."""
+    unlock_admin(client)
+    response = client.post(f"/api/admin/characters/{character_id}/approve", json={"motion": motion} if motion else {})
+    assert response.status_code == 200, response.text
+    return response.json()
+
 
 BAG_OBJECTS = [
     {"id": "", "label": "blue school bag", "photo_id": "p1", "bbox": [0.1, 0.1, 0.3, 0.6], "confirmed": True},

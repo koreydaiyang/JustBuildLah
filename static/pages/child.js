@@ -11,6 +11,9 @@ import {
   icon,
   loadingState,
 } from '../components.js';
+import { waitingBadge, waitingGuidePanel } from '../adult.js';
+import { askPhotoCard } from '../ask.js';
+import { isReady } from '../extra-api.js';
 
 const PENS = [
   { color: '#201e1d', label: 'Charcoal' },
@@ -46,8 +49,9 @@ export function mountChildLanding(root, ctx) {
       characters = Array.isArray(chars) ? chars : [];
       sessions = Array.isArray(allSessions) ? allSessions : [];
 
-      if (!selectedCharId || !characters.some((c) => c.id === selectedCharId)) {
-        selectedCharId = characters[0]?.id || '';
+      // Only a guide a grown-up has approved can be picked; waiting ones are shown, not used.
+      if (!selectedCharId || !characters.some((c) => c.id === selectedCharId && isReady(c))) {
+        selectedCharId = characters.find(isReady)?.id || '';
       }
       if (selectedCharId) ctx.state.lastCharacterId = selectedCharId;
       render();
@@ -109,13 +113,14 @@ export function mountChildLanding(root, ctx) {
             el('div', { className: 'hs-guide-picker', role: 'radiogroup', 'aria-label': 'Choose your guide' },
               characters.map((ch) => {
                 const isSel = ch.id === selectedCharId;
-                const badge = assetStatusLabel(ch.asset_status);
+                const badge = waitingBadge(ch) || assetStatusLabel(ch.asset_status);
                 return el('button', {
                   type: 'button',
                   className: `hs-guide-tile${isSel ? ' is-selected' : ''}`,
                   role: 'radio',
                   'aria-checked': String(isSel),
                   onClick: () => {
+                    if (!isReady(ch)) { ctx.showToast('A grown-up needs to check this guide first.'); return; }
                     selectedCharId = ch.id;
                     ctx.state.lastCharacterId = ch.id;
                     render();
@@ -131,6 +136,8 @@ export function mountChildLanding(root, ctx) {
             ),
           )
         : null,
+
+      askPhotoCard(ctx),
 
       // Published lessons
       el('div', { style: { display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' } },
@@ -400,7 +407,7 @@ export function mountChildCharacter(root, ctx) {
       if (disposed) return;
       createdChar = character;
       ctx.state.lastCharacterId = character.id;
-      ctx.showToast(`${character.name} is ready!`);
+      ctx.showToast(isReady(character) ? `${character.name} is ready!` : `${character.name} is saved. A grown-up will have a look.`);
     } catch (err) {
       if (disposed) return;
       errMsg = err.detail || err.message || 'Could not create guide right now. Please try again.';
@@ -566,7 +573,9 @@ export function mountChildCharacter(root, ctx) {
           )
         : null,
 
-      createdChar
+      createdChar && !isReady(createdChar)
+        ? waitingGuidePanel(createdChar, ctx, lessonId)
+        : createdChar
         ? el('div', { style: { display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' } },
             el('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
               el('span', { style: { fontFamily: 'var(--font-heading)', fontSize: '22px' } }, createdChar.name),

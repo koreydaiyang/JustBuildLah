@@ -100,4 +100,37 @@ drafting. They are off by default and must be tried against the real model first
 - Completing an `adult_required` step without `adult_confirmed: true` is 422; a stale or
   repeated step action is 409 (refetch the session).
 - Removed object ids are never reused within a scan.
-- Optional routes (`guide-scenes`, `animate`, `jobs`) are not implemented.
+- Optional routes (`guide-scenes`, `animate`, `jobs`) are not implemented. The guide in
+  the scene and the lesson film below cover that ground without a video model.
+
+## Scene guide and lesson film (additive to contract v2.0)
+
+Nothing existing changed shape; these are extra fields and routes, tried live against
+Google AI on 5 Dec 2026.
+
+- **Object locations.** Detection asks for Gemini's native `box_2d` and converts it to the
+  contract's `[x, y, w, h]`. Before this, every box was dropped ("No highlight").
+  `POST /api/home/scans/{scan_id}/locate {label, photo_id}` returns
+  `{bbox | null, source: "live" | "manual" | "unavailable"}` for an object the parent
+  added by hand. It only proposes: nothing is saved until the parent confirms the scan.
+- **A guide that moves.** `Character.rig` (null for sample and older guides) is
+  `{width, height, sprite_url, body_url, parts[]}`. The avatar is generated in an
+  arms-out pose, cut out of its background, and each limb that can be separated becomes
+  its own transparent layer on the same canvas, with a normalized `pivot` (the hinge)
+  and `tip` (the hand or foot). The browser turns a layer about its pivot. `parts` may
+  hold fewer than four limbs, or none; then the sprite moves as one piece.
+- **Lesson film.** `POST /api/lessons/{lesson_id}/film {character_id | null}` returns a
+  storyboard: an intro, one scene per object the lesson uses ("This is the cup."), one per
+  step, and an outro. Each scene has the photo, a `focus` box for the camera, `targets`,
+  a `caption`, the `narration`, an `audio_url` and a `duration_ms`. `audio` is
+  `gemini_tts` only for a published lesson with a guide (step scenes reuse the practice
+  narration, so nothing is paid for twice); otherwise `browser`, or `off` when the lesson
+  has audio turned off. Drafts can be previewed. Every line is parent-reviewed step text
+  or a fixed sentence around a confirmed object name.
+- **Kitchens.** Confirmed objects whose names touch an excluded category (stove, kettle,
+  cutting board) stay in the scan with their location, but are not offered to the
+  drafting model, so they are never lesson material or a landmark in a hint.
+
+The browser side is `static/guide.js` (the puppet and its place in the photo),
+`static/film.js` (the player) and `static/locate.js`; the practice and parent pages call
+them from a few marked lines.

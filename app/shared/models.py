@@ -7,7 +7,7 @@ import math
 from datetime import datetime, timezone
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 def now_iso() -> str:
@@ -26,6 +26,25 @@ def valid_bbox(box: object) -> bool:
         return False
     eps = 1e-6
     return x >= 0 and y >= 0 and w > 0 and h > 0 and x + w <= 1 + eps and y + h <= 1 + eps
+
+
+def box_2d_to_bbox(box: object) -> list[float] | None:
+    """Gemini's native location format is [ymin, xmin, ymax, xmax] on a 0-1000 scale.
+    Convert it to the contract's normalized [x, y, w, h]; anything malformed, empty or
+    outside the photo becomes None (no highlight) rather than a guessed box."""
+    if not isinstance(box, (list, tuple)) or len(box) != 4:
+        return None
+    try:
+        ymin, xmin, ymax, xmax = (float(v) for v in box)
+    except (TypeError, ValueError):
+        return None
+    if not all(math.isfinite(v) and -5 <= v <= 1005 for v in (ymin, xmin, ymax, xmax)):
+        return None
+    ymin, xmin, ymax, xmax = (min(1000.0, max(0.0, v)) / 1000 for v in (ymin, xmin, ymax, xmax))
+    if xmax - xmin < 0.01 or ymax - ymin < 0.01:
+        return None
+    bbox = [round(xmin, 4), round(ymin, 4), round(xmax - xmin, 4), round(ymax - ymin, 4)]
+    return bbox if valid_bbox(bbox) else None
 
 
 class Record(BaseModel):
@@ -111,6 +130,49 @@ class Loops(Record):
     celebrate: str | None = None
 
 
+class RigPart(Record):
+    """One limb layer. `pivot` is the hinge it turns on and `tip` its far end (the hand
+    or foot), both normalized to the layer image, which is the same size as the body."""
+
+    name: Literal["arm_l", "arm_r", "leg_l", "leg_r"]  # left and right as seen on screen
+    url: str
+    pivot: list[float]
+    tip: list[float]
+
+
+class Rig(Record):
+    """The guide as a paper puppet: a cut-out sprite, and when its limbs could be
+    separated, a body layer plus limb layers that share one canvas size."""
+
+    width: int
+    height: int
+    sprite_url: str
+    body_url: str | None = None
+    parts: list[RigPart] = Field(default_factory=list)
+
+
+class Pose(Record):
+    """One picture of the guide in a gesture, cut out of its background. `scale` is its
+    height relative to the standing picture and `foot_x` where its feet are across its
+    width, so every gesture can be drawn the same size, standing on the same spot."""
+
+    url: str
+    width: int
+    height: int
+    scale: float = 1.0
+    foot_x: float = 0.5
+
+
+class Poses(Record):
+    idle: Pose | None = None
+    wave: Pose | None = None
+    point_left: Pose | None = None  # left and right as seen on screen
+    point_right: Pose | None = None
+    think: Pose | None = None
+    cheer: Pose | None = None
+    talk: Pose | None = None
+
+
 class Character(Record):
     id: str
     name: str
@@ -125,6 +187,23 @@ class Character(Record):
     loops: Loops
     asset_status: Literal["generated", "original_doodle", "demo"]
     created_at: str
+    # Everything below is additive to contract v2.0.
+    rig: Rig | None = None  # the guide cut into limbs that turn on a hinge, when it is simple enough
+    poses: Poses | None = None  # generated pictures of the guide in different gestures
+    # How the guide moves: by switching gesture pictures, by turning its limbs, or as one piece.
+    motion: Literal["poses", "rig", "still"] = "still"
+    # A child sees and uses a guide only after an adult has approved it.
+    review: Literal["pending", "approved", "declined"] = "pending"
+
+    @model_validator(mode="before")
+    @classmethod
+    def _bundled_sample_is_reviewed(cls, data: object) -> object:
+        # The sample guide ships with the app (asset_status "demo" is never given to a
+        # child's upload), so it needs no review, including where it was stored before
+        # reviews existed. Every other guide without a decision is waiting for one.
+        if isinstance(data, dict) and "review" not in data and data.get("asset_status") == "demo":
+            return {**data, "review": "approved"}
+        return data
 
 
 class StepResult(Record):
@@ -168,6 +247,8 @@ class LessonCreate(Record):
     scan_id: str
     goal: str
     settings: Settings = Field(default_factory=Settings)
+    # "skill" teaches a task; "tour" introduces the things in a place, one per step.
+    kind: Literal["skill", "tour"] = "skill"
 
 
 class StepIn(BaseModel):
@@ -227,13 +308,152 @@ class UnlockBody(Record):
     code: str = Field(max_length=200)
 
 
+class LocateBody(Record):
+    label: str = Field(max_length=80)
+    photo_id: str = Field(max_length=16)
+
+
+class LocateResponse(Record):
+    bbox: list[float] | None
+    source: Literal["live", "manual", "unavailable"]
+
+
+class PasscodeBody(Record):
+    passcode: str = Field(max_length=32)
+
+
+class PasscodeChange(Record):
+    current: str = Field(max_length=32)
+    new: str = Field(max_length=32)
+
+
+class AdminStatus(Record):
+    unlocked: bool
+    default_passcode: bool | None = None  # only told to an adult who is already inside
+
+
+class AppSettings(Record):
+    """Family-wide choices an adult makes in the admin area."""
+
+    talk_enabled: bool = True
+
+
+class ApproveBody(Record):
+    motion: Literal["poses", "rig", "still"] | None = None
+
+
+class ChildRequest(Record):
+    """A photo a child sent in to ask what is in it. What the child gets back never
+    includes anything Google AI found: that goes to an adult first."""
+
+    id: str
+    photo_url: str
+    note: str
+    status: Literal["pending", "approved", "declined"]
+    lesson_id: str | None = None
+    lesson_title: str | None = None
+    created_at: str
+
+
+class AdminRequest(ChildRequest):
+    scan_id: str
+    objects_found: int
+    scan_status: Literal["draft", "confirmed"]
+    draft_lesson_id: str | None = None
+
+
+class TalkTarget(Record):
+    object_id: str
+    label: str
+    photo_id: str
+    bbox: list[float] | None
+
+
+class TalkResponse(Record):
+    heard: str
+    reply: str
+    gesture: Literal["idle", "wave", "point", "think", "cheer"]
+    target: TalkTarget | None
+    audio_url: str | None
+    source: Literal["gemini_tts", "browser"]
+
+
+class FilmBody(Record):
+    character_id: str | None = Field(default=None, max_length=64)
+
+
+class FilmTarget(Record):
+    object_id: str
+    label: str
+    bbox: list[float] | None
+
+
+class FilmScene(Record):
+    """One beat of the lesson film. Everything shown or spoken comes from the lesson the
+    parent reviewed, or from a fixed sentence around a parent-confirmed object name."""
+
+    id: str
+    kind: Literal["intro", "object", "step", "outro"]
+    photo_id: str
+    photo_url: str
+    focus: list[float] | None  # where the camera settles; null = the whole photo
+    targets: list[FilmTarget]
+    caption: str
+    narration: str
+    audio_url: str | None
+    duration_ms: int
+    step_id: str | None = None
+    step_number: int | None = None
+    adult_required: bool = False
+
+
+class Film(Record):
+    lesson_id: str
+    character_id: str | None
+    title: str
+    language: Literal["en", "zh"]
+    audio: Literal["gemini_tts", "browser", "off"]
+    scenes: list[FilmScene]
+    total_ms: int
+
+
 # ---- Google AI structured-output schemas (never persisted as-is) --------------------
 
 
 class DetectedObject(Record):
     label: str
     photo_index: int
-    bbox: list[float] | None = None
+    box_2d: list[int] | None = None  # [ymin, xmin, ymax, xmax], 0-1000: the model's native format
+
+
+class LocatedObject(Record):
+    found: bool
+    box_2d: list[int] | None = None
+
+
+class AvatarJoints(Record):
+    """Body points of a generated guide as [y, x] on a 0-1000 scale. Left and right are
+    the left and right of the image."""
+
+    head_top: list[int]
+    neck: list[int]
+    left_shoulder: list[int]
+    left_hand: list[int]
+    right_shoulder: list[int]
+    right_hand: list[int]
+    left_hip: list[int]
+    left_foot: list[int]
+    right_hip: list[int]
+    right_foot: list[int]
+
+
+class TalkTurn(Record):
+    """What the model hears and answers in a conversation with the child."""
+
+    heard: str
+    reply: str
+    gesture: Literal["idle", "wave", "point", "think", "cheer"]
+    object_id: str | None = None
 
 
 class DetectionResult(Record):

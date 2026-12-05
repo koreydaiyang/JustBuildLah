@@ -43,7 +43,10 @@ def test_root_and_static_serve_the_frontend_when_present(make_client, tmp_path):
 def test_fixture_records_match_the_contract_exactly(client):
     assert client.get("/api/home/scans/scan_demo").json() == SAMPLE["scan"]
     assert client.get("/api/lessons/lesson_demo").json() == SAMPLE["lesson"]
-    assert client.get("/api/characters/char_demo").json() == SAMPLE["character"]
+    # The fields added to contract v2.0, with the values that mean "nothing extra": no puppet, no
+    # gesture pictures, moves as one piece. The bundled sample guide needs no adult review.
+    extra = {"rig": None, "poses": None, "motion": "still", "review": "approved"}
+    assert client.get("/api/characters/char_demo").json() == {**SAMPLE["character"], **extra}
     assert [lesson["id"] for lesson in client.get("/api/lessons?status=published").json()] == ["lesson_demo"]
     assert client.get("/api/lessons?status=draft").json() == []
 

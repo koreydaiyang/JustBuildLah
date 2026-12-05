@@ -68,7 +68,7 @@ def google(monkeypatch):
 
 def test_structured_output_request_and_strict_validation(google):
     requests, replies = google
-    replies.append((200, _text_reply('{"objects":[{"label":"bag","photo_index":0,"bbox":null}]}')))
+    replies.append((200, _text_reply('{"objects":[{"label":"bag","photo_index":0,"box_2d":null}]}')))
     result = ai.generate_json(["PHOTO 0", (b"jpeg-bytes", "image/jpeg")], DetectionResult, "system text")
     assert isinstance(result, DetectionResult) and result.objects[0].label == "bag"
 

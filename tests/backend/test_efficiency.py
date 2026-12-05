@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
-from conftest import FakeAI, FakeClient, drawing_bytes, image_bytes, published_lesson
+from conftest import FakeAI, FakeClient, approve_guide, drawing_bytes, image_bytes, published_lesson
 from google import genai
 from google.genai import types
 from PIL import Image
@@ -66,7 +66,7 @@ def _setup(client, fake, photos=1):
     Image.new("RGB", (64, 64), (60, 160, 90)).save(out, format="PNG")
     fake.image = [out.getvalue()]
     character = client.post("/api/characters", files={"doodle": ("d.png", drawing_bytes(), "image/png")}).json()
-    return scan, lesson, character
+    return scan, lesson, approve_guide(client, character["id"])
 
 
 def _trips(bucket, action) -> list[str]:
