@@ -448,8 +448,8 @@ function mountScanConfirm(root, ctx, scanId) {
 
   const confirmObjects = async () => {
     if (busy) return;
-    const confirmedCount = objects.filter((o) => o.confirmed).length;
-    if (confirmedCount === 0) {
+    const confirmedItems = objects.filter((o) => o.confirmed);
+    if (confirmedItems.length === 0) {
       actionErr = 'Please confirm at least one visible object before continuing.';
       render();
       return;
@@ -461,12 +461,12 @@ function mountScanConfirm(root, ctx, scanId) {
       const updated = await ctx.api(`/api/home/scans/${encodeURIComponent(scan.id)}`, {
         method: 'PATCH',
         body: {
-          objects: objects.map((o) => ({
+          objects: confirmedItems.map((o) => ({
             id: o.id || '',
             label: o.label.trim(),
             photo_id: o.photo_id,
             bbox: o.bbox ?? null,
-            confirmed: Boolean(o.confirmed),
+            confirmed: true,
           })),
           status: 'confirmed',
         },
@@ -554,7 +554,9 @@ function mountScanConfirm(root, ctx, scanId) {
             el('div', null,
               ctx.isMock
                 ? 'Local mock mode never pretends to recognise arbitrary photos. Add the visible objects manually below to build your lesson.'
-                : 'No visible objects were returned for this photo. Add the visible objects manually below.',
+                : (ctx.state.health?.demo_mode
+                    ? 'Sample mode (DEMO_MODE=1) does not run live vision recognition. Add the visible objects manually below — to try the sample school-bag template, include a bag, notebook, and water bottle.'
+                    : 'No visible objects were returned for this photo. Add the visible objects manually below.'),
             ),
           )
         : null,
